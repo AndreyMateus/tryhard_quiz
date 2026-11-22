@@ -1,0 +1,13 @@
+front-end/node_modules/
+front-end/dist/
+front-end/.env.local
+front-end/.env.*.local
+backend/target/
+backend/data/
+backend/logs/*.log
+backend/logs/*.gz
+.tools/
+.idea/
+*.db
+*.db-shm
+*.db-wal

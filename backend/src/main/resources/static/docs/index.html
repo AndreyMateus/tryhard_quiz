@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Documentação técnica completa do projeto Quizly: arquitetura, APIs, segurança, SQLite e frontend.">
+  <title>Quizly · Documentação técnica</title>
+  <style>
+    :root{color-scheme:light;--ink:#211914;--muted:#67564c;--paper:#fff;--canvas:#fffaf6;--line:#ead8ca;--orange:#d85e20;--orange-dark:#9b3d13;--orange-pale:#fff0e5;--focus:#075e9e;font:16px/1.6 Inter,"Segoe UI",Arial,sans-serif;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink)}a{color:var(--orange-dark);text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px max(22px,calc((100% - 1320px)/2));border-bottom:1px solid var(--line);background:rgba(255,255,255,.95);backdrop-filter:blur(12px)}.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;text-decoration:none}.brand-mark{display:grid;width:34px;height:34px;place-items:center;border-radius:9px;background:var(--orange);color:white}.top-links{display:flex;flex-wrap:wrap;gap:8px}.top-links a{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:white;font-size:14px;font-weight:700}.layout{width:min(1320px,100% - 36px);margin:28px auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:30px}.sidebar{position:sticky;top:78px;align-self:start;padding:14px;border:1px solid var(--line);border-radius:12px;background:white}.sidebar strong{display:block;margin:4px 8px 10px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}.sidebar a{display:block;padding:7px 9px;border-radius:6px;color:#49362c;font-size:14px;text-decoration:none}.sidebar a:hover{background:var(--orange-pale);color:var(--orange-dark)}main{min-width:0}.hero{padding:clamp(28px,6vw,70px);border:1px solid #f0cdb6;border-radius:18px;background:radial-gradient(circle at 88% 10%,#ffe7d4,transparent 34%),linear-gradient(120deg,#fff 0%,#fff8f2 100%)}.eyebrow{margin:0 0 12px;color:var(--orange-dark);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.hero h1{max-width:790px;margin:0;font-size:clamp(34px,5vw,62px);line-height:1.02;letter-spacing:-.055em}.hero p:not(.eyebrow){max-width:760px;color:var(--muted);font-size:18px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.button{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:9px 14px;border:1px solid var(--orange);border-radius:7px;background:var(--orange);color:white;font-weight:750;text-decoration:none}.button.secondary{border-color:var(--line);background:white;color:var(--ink)}.notice{margin-top:16px;padding:12px 14px;border-left:4px solid var(--orange);background:#fff3e9;color:#53321f}.section{padding:36px 0 8px;scroll-margin-top:80px}.section h2{margin:0 0 8px;font-size:clamp(25px,3vw,36px);letter-spacing:-.035em}.section h3{margin:22px 0 8px;font-size:19px}.section-lead{max-width:790px;color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.card{min-width:0;padding:18px;border:1px solid var(--line);border-radius:10px;background:white}.card h3{margin:0 0 6px}.card p:last-child{margin-bottom:0}.diagram{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:9px;margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:white}.node{min-height:100px;padding:12px;display:grid;place-content:center;text-align:center;border:1px solid #efc2a5;border-radius:9px;background:#fff8f2}.node strong{color:var(--orange-dark)}.arrow{text-align:center;color:var(--orange);font-size:23px;font-weight:800}.table-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:9px;background:white}table{width:100%;border-collapse:collapse;min-width:620px}th,td{padding:10px 12px;border-bottom:1px solid #f0e5dd;text-align:left;vertical-align:top}thead th{background:#fff0e5;color:#532d19;font-size:13px}tbody tr:last-child td{border-bottom:0}code,pre{font-family:Consolas,"Cascadia Code",monospace}code{padding:2px 5px;border-radius:4px;background:#f6eee8;color:#60351d;font-size:.92em}pre{max-width:100%;overflow:auto;padding:16px;border-radius:9px;background:#211914;color:#fff1e8;font-size:13px;line-height:1.55}pre code{padding:0;background:transparent;color:inherit}.tag{display:inline-flex;padding:2px 7px;border:1px solid #e8b18d;border-radius:999px;background:var(--orange-pale);color:#843710;font-size:11px;font-weight:800}.muted{color:var(--muted)}.foot{margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.tree{white-space:pre-wrap;overflow-wrap:anywhere}.tree .folder{color:#8b3e18;font-weight:800}.mobile-nav{display:none}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;flex-wrap:wrap;gap:3px}.sidebar strong{flex-basis:100%}.sidebar a{padding:6px}.diagram{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}.cards{grid-template-columns:1fr 1fr}}
+    @media(max-width:600px){.topbar{align-items:flex-start;padding:10px 14px}.top-links{justify-content:flex-end}.top-links a{font-size:12px;padding:6px 8px}.layout{width:calc(100% - 20px);margin:12px auto}.hero{padding:24px 19px;border-radius:12px}.hero p:not(.eyebrow){font-size:16px}.cards{grid-template-columns:1fr}.sidebar a{font-size:12px}}
+    @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">Q</span><span>Quizly <span class="muted">· Docs</span></span></a><nav class="top-links" aria-label="Documentação interativa"><a href="/swagger-ui.html">Swagger UI</a><a href="/v3/api-docs">OpenAPI JSON</a><a href="/v3/api-docs.yaml">OpenAPI YAML</a></nav></header>
+  <div class="layout">
+    <nav class="sidebar" aria-label="Índice da documentação"><strong>Nesta documentação</strong><a href="#visao-geral">Visão geral</a><a href="#arquitetura">Arquitetura</a><a href="#estrutura">Estrutura e arquivos</a><a href="#frontend">Frontend</a><a href="#backend">Backend MVC</a><a href="#banco">Banco SQLite</a><a href="#seguranca">Login e cargos</a><a href="#xp">XP e Reel</a><a href="#api">API REST</a><a href="#rodar">Como executar</a><a href="#configuracao">Configuração</a></nav>
+    <main id="inicio">
+      <section class="hero" aria-labelledby="title">
+        <p class="eyebrow">Manual técnico · edição 1.0</p>
+        <h1 id="title">Como o Quizly funciona, de ponta a ponta.</h1>
+        <p>Referência para desenvolver, operar e entender o produto: interface React, API Spring Boot, segurança, persistência SQLite, XP e modo Reel.</p>
+        <div class="actions"><a class="button" href="/swagger-ui.html">Explorar e executar a API</a><a class="button secondary" href="#arquitetura">Ler a arquitetura</a></div>
+        <div class="notice"><strong>Base local:</strong> a API utiliza <code>http://localhost:8080</code>; o frontend Vite utiliza <code>http://localhost:5173</code>. Inicie ambos para usar o produto completo.</div>
+      </section>
+
+      <section class="section" id="visao-geral"><p class="eyebrow">01 · Produto</p><h2>Visão geral</h2><p class="section-lead">Quizly é uma aplicação educacional para praticar por quizzes, acompanhar o próprio progresso e criar conteúdo. O modo Reel organiza perguntas em uma sequência contínua com combo, XP e histórico persistido.</p>
+        <div class="cards"><article class="card"><h3>Aprendizagem</h3><p>Perguntas, explicações de resposta, filtros por categoria/dificuldade e histórico de tentativas.</p></article><article class="card"><h3>Gamificação</h3><p>XP, níveis, recompensas cosméticas, combo de acertos e ranking dos 100 maiores combos.</p></article><article class="card"><h3>Comunidade e gestão</h3><p>Quizzes próprios por usuário, favoritos, cargos USER/ADMIN, painel e auditoria.</p></article></div>
+      </section>
+
+      <section class="section" id="arquitetura"><p class="eyebrow">02 · Componentes</p><h2>Arquitetura em camadas</h2><p class="section-lead">A interface faz chamadas HTTP para controllers. Os controllers validam entrada e autorização; services concentram regras de negócio; repositories consultam SQLite. A API não confia em pontuação calculada no navegador.</p>
+        <div class="diagram" role="img" aria-label="React chama controllers Spring; controllers usam services; services consultam repositories; repositories persistem no SQLite"><div class="node"><strong>React + TypeScript</strong><span>telas e estado</span></div><div class="arrow" aria-hidden="true">→</div><div class="node"><strong>Spring Controllers</strong><span>REST, validação e autorização</span></div><div class="arrow" aria-hidden="true">→</div><div class="node"><strong>Services / Repositories</strong><span>regras de domínio e JDBC</span></div></div>
+        <div class="diagram" role="img" aria-label="Repositories JDBC gravam e leem dados no SQLite"><div class="node"><strong>QuizRepository</strong><span>quizzes, perguntas, opções e favoritos</span></div><div class="node"><strong>AttemptRepository</strong><span>tentativas e respostas</span></div><div class="node"><strong>ReelRepository</strong><span>sessões, sequência e respostas Reel</span></div><div class="node"><strong>AuditRepository</strong><span>eventos de auditoria</span></div><div class="node"><strong>SQLite</strong><span>arquivo local relacional</span></div></div>
+        <div class="cards"><article class="card"><h3>Model</h3><p>Registros Java, DTOs e dados lidos/persistidos pelos repositórios.</p></article><article class="card"><h3>View</h3><p>Componentes React acessíveis e responsivos em <code>front-end/src</code>.</p></article><article class="card"><h3>Controller</h3><p>Endpoints REST em <code>backend/src/main/java/com/quizly/controller</code>.</p></article></div>
+      </section>
+
+      <section class="section" id="estrutura"><p class="eyebrow">03 · Repositório</p><h2>Estrutura e arquivos</h2><p class="section-lead">A organização separa o cliente React, a API Java e a documentação. Cada área mantém um README com suas instruções de execução.</p>
+        <pre class="tree"><code><span class="folder">quizz/</span>
+├── <span class="folder">backend/</span>
+│   ├── pom.xml                         dependências e build Maven
+│   ├── README.md                       execução e configuração do backend
+│   ├── data/quizly.db                  banco SQLite local (gerado ao executar)
+│   └── src/main/
+│       ├── java/com/quizly/
+│       │   ├── QuizlyApplication.java  inicialização Spring Boot
+│       │   ├── config/                 SQLite, CORS e OpenAPI
+│       │   ├── controller/             endpoints REST por recurso
+│       │   ├── repository/             SQL/JdbcTemplate
+│       │   ├── security/               filtro JWT e regras de acesso
+│       │   └── service/                regras de domínio, XP e Reel
+│       └── resources/
+│           ├── application.properties  porta, URL JDBC e segredo JWT
+│           └── static/docs/index.html  este manual do projeto
+└── <span class="folder">front-end/</span>
+    ├── package.json                   scripts e dependências React
+    ├── tailwind.config.js              Tailwind em modo class
+    └── src/
+        ├── App.tsx                     navegação e biblioteca
+        ├── AuthDialog.tsx               login, cadastro e exibição de senha
+        ├── Reels.tsx                    sequência Reel, combo e transição animada
+        ├── Leaderboard.tsx              Top 100 de combos
+        ├── ThemePicker.tsx              paletas e troca de tema
+        ├── Dashboard.tsx / Profile.tsx  progresso e dados pessoais
+        ├── AdminDashboard.tsx           visão global do ADMIN
+        ├── AdminStudio.tsx              criar/editar quizzes
+        ├── Breadcrumbs.tsx              localização e retorno
+        ├── api.ts                       integração HTTP e token
+        └── style.css                    paletas, layout e acessibilidade</code></pre>
+      </section>
+
+      <section class="section" id="frontend"><p class="eyebrow">04 · Cliente</p><h2>Frontend React</h2><p>React 18, TypeScript, Vite, Tailwind CSS e Lucide React. O frontend oferece biblioteca filtrável, login/cadastro, quiz, favoritos, painéis, editor de quizzes, perfil, ranking e Reel. A seleção de tema tem paletas persistidas; o controle de modo claro/escuro fica separado.</p>
+        <div class="cards"><article class="card"><h3>Fluxo de navegação</h3><p><code>App.tsx</code> seleciona a tela e mantém o estado compartilhado. Breadcrumbs mostram a posição nas telas internas.</p></article><article class="card"><h3>Cliente de API</h3><p><code>api.ts</code> centraliza URL base, Bearer token e mensagens de erro.</p></article><article class="card"><h3>Acessibilidade</h3><p>Rótulos, foco visível, regiões de status, controles por teclado, layout responsivo e respeito a movimento reduzido.</p></article></div>
+      </section>
+
+      <section class="section" id="backend"><p class="eyebrow">05 · API</p><h2>Backend Spring MVC</h2><p>Java 17 e Spring Boot 3.4.1. A API usa Spring Web, Bean Validation, Spring Security stateless, JdbcTemplate e SQLite JDBC. Os recursos Swagger/OpenAPI são gerados a partir dos controllers e DTOs.</p>
+        <div class="table-wrap"><table><thead><tr><th>Arquivo</th><th>Responsabilidade</th></tr></thead><tbody>
+          <tr><td><code>QuizlyApplication</code></td><td>Ponto de entrada Spring Boot.</td></tr>
+          <tr><td><code>config/DatabaseInitializer</code></td><td>Criação idempotente de tabelas, índices e dados iniciais.</td></tr>
+          <tr><td><code>config/OpenApiConfig</code></td><td>Metadados da API e esquema de autenticação Bearer para o Swagger.</td></tr>
+          <tr><td><code>config/WebConfig</code></td><td>CORS do Vite e encaminhamento de <code>/docs/</code> para o manual HTML.</td></tr>
+          <tr><td><code>controller/AuthController</code></td><td>Cadastro, login e sessão atual; validação do convite ADMIN.</td></tr>
+          <tr><td><code>controller/QuizController</code></td><td>Categorias, quizzes, tentativas e operações administrativas do catálogo.</td></tr>
+          <tr><td><code>controller/MyQuizController</code></td><td>CRUD limitado aos quizzes próprios do usuário autenticado.</td></tr>
+          <tr><td><code>controller/UserController</code></td><td>Perfil, senha, painel, favoritos, cosméticos e auditoria própria.</td></tr>
+          <tr><td><code>controller/ReelController</code></td><td>Iniciar sessão, emitir pergunta, corrigir resposta e encerrar.</td></tr>
+          <tr><td><code>controller/AdminDashboardController</code></td><td>Métricas globais, usuários, auditoria e detalhes de sessões/respostas.</td></tr>
+          <tr><td><code>controller/LeaderboardController</code></td><td>Ranking público dos maiores combos individuais.</td></tr>
+          <tr><td><code>repository/QuizRepository</code></td><td>Catálogo, conteúdo de quiz, autoria e favoritos.</td></tr>
+          <tr><td><code>repository/UserRepository</code></td><td>Persistência de contas, senhas, papéis e dados de perfil.</td></tr>
+          <tr><td><code>repository/AttemptRepository</code></td><td>Início, fechamento e histórico das tentativas clássicas.</td></tr>
+          <tr><td><code>repository/ReelRepository</code></td><td>Seleção de perguntas e persistência das sessões e respostas Reel.</td></tr>
+          <tr><td><code>repository/AuditRepository</code></td><td>Gravação e consulta dos eventos de auditoria.</td></tr>
+          <tr><td><code>security/SecurityConfig</code></td><td>Políticas públicas, autenticação e autorização por papel/rota.</td></tr>
+          <tr><td><code>security/BearerTokenFilter</code></td><td>Leitura do token e validação da conta a cada requisição.</td></tr>
+          <tr><td><code>service/TokenService</code></td><td>Criação e validação dos JWT e dados de identidade.</td></tr>
+          <tr><td><code>service/ExperienceService</code></td><td>Perfil de XP, níveis, recompensas e extrato idempotente de pontos.</td></tr>
+          <tr><td><code>service/ReelService</code></td><td>Regras transacionais da sequência e do combo, sem expor o gabarito antes da resposta.</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="section" id="banco"><p class="eyebrow">06 · Persistência</p><h2>Banco SQLite</h2><p>Por padrão, o arquivo local fica em <code>backend/data/quizly.db</code>. O inicializador aplica migrações numeradas, incluindo a coluna opcional de foto de perfil, e registra as versões em <code>schema_migrations</code>. Chaves estrangeiras preservam a relação entre contas, quizzes e respostas.</p>
+        <div class="table-wrap"><table><thead><tr><th>Tabela</th><th>O que guarda</th></tr></thead><tbody>
+          <tr><td><code>users</code></td><td>Nome, e-mail, hash de senha, papel, XP, cosméticos equipados e versão de token.</td></tr>
+          <tr><td><code>quizzes</code>, <code>questions</code>, <code>options</code></td><td>Catálogo, autoria, conteúdo e alternativas; gabarito permanece no servidor.</td></tr>
+          <tr><td><code>quiz_attempts</code>, <code>attempt_answers</code></td><td>Tentativas clássicas e respostas individuais.</td></tr>
+          <tr><td><code>reel_sessions</code>, <code>reel_session_categories</code>, <code>reel_answers</code></td><td>Sessões contínuas, filtros, acertos/erros, combos, respostas, tempo e XP por questão.</td></tr>
+          <tr><td><code>experience_events</code></td><td>Extrato de pontos com chave de origem única, evitando creditar a mesma resposta duas vezes.</td></tr>
+          <tr><td><code>audit_logs</code></td><td>Ator, cargo, evento, recurso, detalhes e horário.</td></tr>
+          <tr><td><code>user_favorites</code></td><td>Favoritos com restrição única por usuário e quiz.</td></tr>
+          <tr><td><code>app_metadata</code></td><td>Metadados de inicialização e controle de versão de sementes.</td></tr>
+          <tr><td><code>schema_migrations</code></td><td>Versões numeradas do schema aplicadas e respectivos horários.</td></tr>
+        </tbody></table></div>
+        <p>Para fazer backup ou restaurar, pare a API antes de copiar <code>quizly.db</code>. Os comandos PowerShell completos estão na seção “Backup e restauração do SQLite” do README do backend.</p>
+      </section>
+
+      <section class="section" id="seguranca"><p class="eyebrow">07 · Identidade</p><h2>Login, autorização e cargos</h2><p>Cadastro padrão cria <span class="tag">USER</span>. A opção <span class="tag">ADMIN</span> usa o código padrão <code>admin</code>, que pode ser substituído pela variável <code>QUIZ_ADMIN_REGISTRATION_CODE</code>. O backend compara convites em tempo constante e não permite alterar o cargo pelo perfil.</p>
+        <ul><li>Senhas são armazenadas como hash BCrypt, nunca como texto puro.</li><li>O login entrega JWT Bearer com expiração de 24 horas; o frontend guarda o token no navegador.</li><li><code>/api/admin/**</code> exige <code>ROLE_ADMIN</code>; APIs pessoais exigem autenticação.</li><li>O usuário lê apenas o próprio perfil e auditoria; a auditoria global é exclusiva do ADMIN.</li><li>O ranking público expõe nome de exibição e estatísticas de combo; não retorna e-mail.</li><li>O frontend valida formulários para orientar, e o backend repete validações para impor as regras.</li></ul>
+        <h3>Gerar o convite administrativo (PowerShell)</h3><pre><code>$adminKeyBytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+  $rng.GetBytes($adminKeyBytes)
+  $env:QUIZ_ADMIN_REGISTRATION_CODE = [Convert]::ToBase64String($adminKeyBytes)
+} finally { $rng.Dispose() }
+Write-Output $env:QUIZ_ADMIN_REGISTRATION_CODE</code></pre><p>Configure o código no terminal que executará a API e compartilhe o mesmo valor apenas com quem deve criar a conta ADMIN.</p>
+      </section>
+
+      <section class="section" id="xp"><p class="eyebrow">08 · Progressão</p><h2>XP, combo e modo Reel</h2><div class="cards"><article class="card"><h3>Quiz clássico</h3><p>Ao concluir tentativa autenticada: 10 XP por conclusão e 2 XP por resposta correta.</p></article><article class="card"><h3>Reel</h3><p>Resposta certa dá 3 XP mais bônus progressivo a cada cinco acertos; resposta errada dá 1 XP e zera o combo. O servidor valida e registra.</p></article><article class="card"><h3>Recompensas</h3><p>O perfil avança até o nível 75 e libera bordas/fontes em marcos de nível. Itens equipados aparecem no perfil, no menu e no Top 100.</p></article></div><p>Cada resposta Reel e seu evento de XP são gravados na mesma operação transacional. A sessão mantém o maior combo; o ranking usa o melhor valor histórico de cada conta. As perguntas são sorteadas nas categorias selecionadas, sem repetir até esgotar o conjunto disponível.</p></section>
+
+      <section class="section" id="api"><p class="eyebrow">09 · Contratos</p><h2>API REST</h2><p class="section-lead">Swagger UI lista os schemas, parâmetros e operações que o backend expõe. Use o botão <strong>Authorize</strong> e informe somente o JWT; o Swagger acrescenta o prefixo Bearer ao testar endpoints autenticados.</p>
+        <div class="table-wrap"><table><thead><tr><th>Método e rota</th><th>Acesso</th><th>Uso</th></tr></thead><tbody>
+          <tr><td><code>POST /api/auth/register</code></td><td>Público</td><td>Criar conta USER; ADMIN requer convite.</td></tr>
+          <tr><td><code>POST /api/auth/login</code></td><td>Público</td><td>Iniciar sessão e receber JWT.</td></tr>
+          <tr><td><code>GET /api/auth/me</code></td><td>Bearer</td><td>Validar identidade atual.</td></tr>
+          <tr><td><code>GET /api/quizzes</code>, <code>GET /api/categories</code></td><td>Público</td><td>Listar quizzes publicados/categorias; aceita filtros.</td></tr>
+          <tr><td><code>POST /api/attempts/start</code>, <code>POST /api/attempts/{id}/submit</code></td><td>Bearer</td><td>Iniciar e enviar tentativa clássica; exige conta autenticada.</td></tr>
+          <tr><td><code>GET /api/attempts/mine</code></td><td>Bearer</td><td>Histórico da própria conta.</td></tr>
+          <tr><td><code>GET/POST/PUT/DELETE /api/my/quizzes</code></td><td>Bearer</td><td>Manter quizzes de autoria própria.</td></tr>
+          <tr><td><code>GET/POST/PUT/DELETE /api/admin/quizzes</code></td><td>ADMIN</td><td>Administrar catálogo global.</td></tr>
+          <tr><td><code>POST /api/reels/sessions</code></td><td>Bearer</td><td>Abrir sessão com 1–10 categorias.</td></tr>
+          <tr><td><code>POST /api/reels/sessions/{id}/next</code></td><td>Dono da sessão</td><td>Solicitar próxima pergunta sem gabarito.</td></tr>
+          <tr><td><code>POST /api/reels/sessions/{id}/answers</code></td><td>Dono da sessão</td><td>Responder e persistir combo, XP e resultado.</td></tr>
+          <tr><td><code>POST /api/reels/sessions/{id}/finish</code></td><td>Dono da sessão</td><td>Encerrar e receber resumo persistido.</td></tr>
+          <tr><td><code>GET /api/leaderboard/combos</code></td><td>Público</td><td>Retornar até 100 pessoas pelo melhor combo histórico.</td></tr>
+          <tr><td><code>GET /api/users/me</code>, <code>GET /api/users/me/dashboard</code></td><td>Bearer</td><td>Perfil e painel pessoal.</td></tr>
+          <tr><td><code>PUT /api/users/me/avatar</code>, <code>DELETE /api/users/me/avatar</code></td><td>Bearer</td><td>Salvar (JPEG Base64 de até 512 KiB) ou remover a própria foto; o perfil e <code>/api/auth/me</code> retornam a foto como data URL.</td></tr>
+          <tr><td><code>GET /api/users/me/audit</code></td><td>Bearer</td><td>Auditoria da conta atual.</td></tr>
+          <tr><td><code>GET /api/admin/dashboard</code></td><td>ADMIN</td><td>Indicadores globais e primeira página das tabelas.</td></tr>
+          <tr><td><code>GET /api/admin/records/{section}?page=0&amp;size=25</code>, <code>GET /api/admin/audit?page=0&amp;size=25</code></td><td>ADMIN</td><td>Paginar contas, favoritos, quizzes, tentativas, sessões Reel e auditoria; tamanho máximo 100.</td></tr>
+          <tr><td><code>GET /api/admin/reels/sessions/{id}</code></td><td>ADMIN</td><td>Detalhe de sessão e respostas Reel.</td></tr>
+        </tbody></table></div>
+        <div class="actions"><a class="button" href="/swagger-ui.html">Abrir Swagger UI</a><a class="button secondary" href="/v3/api-docs">Ver especificação OpenAPI</a></div>
+      </section>
+
+      <section class="section" id="rodar"><p class="eyebrow">10 · Desenvolvimento</p><h2>Como executar localmente</h2><h3>API Java</h3><p>O backend exige uma chave JWT local de pelo menos 32 bytes. No PowerShell, dentro de <code>backend</code>:</p><pre><code>$jwtBytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+  $rng.GetBytes($jwtBytes)
+  $env:QUIZ_JWT_SECRET = [Convert]::ToBase64String($jwtBytes)
+} finally {
+  $rng.Dispose()
+}
+..\.tools\apache-maven-3.10.0\bin\mvn.cmd spring-boot:run</code></pre><h3>Frontend</h3><pre><code>cd front-end
+npm install
+npm run dev</code></pre><p>Abra <code>http://localhost:5173</code>. Com a API iniciada, a documentação completa fica em <code>http://localhost:8080/docs/</code>, o Swagger em <code>http://localhost:8080/swagger-ui.html</code> e JSON OpenAPI em <code>http://localhost:8080/v3/api-docs</code>.</p></section>
+
+      <section class="section" id="configuracao"><p class="eyebrow">11 · Ambiente</p><h2>Variáveis de ambiente</h2><div class="table-wrap"><table><thead><tr><th>Variável</th><th>Uso</th><th>Valor local padrão</th></tr></thead><tbody>
+        <tr><td><code>QUIZ_DB_URL</code></td><td>URL JDBC do SQLite.</td><td><code>jdbc:sqlite:./data/quizly.db</code> dentro de <code>backend</code>.</td></tr>
+        <tr><td><code>QUIZ_JWT_SECRET</code></td><td>Assinar e validar JWT.</td><td>Obrigatório, sem valor padrão; gere um segredo aleatório com pelo menos 32 bytes.</td></tr>
+        <tr><td><code>QUIZ_CORS_ALLOWED_ORIGINS</code></td><td>Origens permitidas para chamar a API.</td><td><code>http://localhost:5173</code>; em produção, use a origem da interface.</td></tr>
+        <tr><td><code>QUIZ_RATE_LIMIT_LOGIN_PER_MINUTE</code></td><td>Logins por IP/minuto.</td><td><code>12</code>.</td></tr>
+        <tr><td><code>QUIZ_RATE_LIMIT_REGISTER_PER_HOUR</code></td><td>Cadastros por IP/hora.</td><td><code>20</code>.</td></tr>
+        <tr><td><code>QUIZ_RATE_LIMIT_ATTEMPT_START_PER_MINUTE</code></td><td>Inícios de quiz tradicional por IP/minuto.</td><td><code>30</code>.</td></tr>
+        <tr><td><code>QUIZ_RATE_LIMIT_ATTEMPT_SUBMIT_PER_MINUTE</code></td><td>Envios de quiz tradicional por IP/minuto.</td><td><code>60</code>.</td></tr>
+        <tr><td><code>QUIZ_ADMIN_REGISTRATION_CODE</code></td><td>Autorizar cadastro como ADMIN.</td><td><code>admin</code> por padrão; pode ser substituído por configuração.</td></tr>
+        <tr><td><code>QUIZ_ADMIN_EMAIL</code>, <code>QUIZ_ADMIN_PASSWORD</code></td><td>Opcional: semear uma conta ADMIN inicial.</td><td>Não definidos.</td></tr>
+      </tbody></table></div><p>Porta padrão Spring: <code>8080</code>. A URL da API do Vite é definida em <code>front-end/src/api.ts</code>. Em implantação, configure HTTPS, segredo JWT exclusivo, convite não compartilhado e proteção de backup do SQLite.</p></section>
+      <footer class="foot">Quizly · documentação técnica do repositório. A API OpenAPI é a fonte interativa para os contratos efetivamente compilados. Consulte os READMEs do backend e frontend para comandos e detalhes de desenvolvimento.</footer>
+    </main>
+  </div>
+</body>
+</html>
