@@ -114,6 +114,29 @@ public class DatabaseInitializer implements ApplicationRunner {
             jdbc.execute("CREATE INDEX IF NOT EXISTS idx_leaderboard_seasons_number ON leaderboard_seasons(season_number DESC)");
             jdbc.execute("CREATE INDEX IF NOT EXISTS idx_leaderboard_season_players_user ON leaderboard_season_players(season_id,user_id)");
             jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(14,?)","Histórico permanente de temporadas do Top 100 de jogadores");
+            schemaVersion=14;
+        }
+        if(schemaVersion<15) {
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_rooms (id TEXT PRIMARY KEY, access_code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, host_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, mode TEXT NOT NULL CHECK(mode IN ('QUIZ','TRAIL','REEL','TRYHARD')), quiz_ids TEXT NOT NULL DEFAULT '[]', categories TEXT NOT NULL DEFAULT '[]', question_limit INTEGER NOT NULL DEFAULT 10, status TEXT NOT NULL DEFAULT 'LOBBY' CHECK(status IN ('LOBBY','PLAYING','FINISHED')), question_number INTEGER NOT NULL DEFAULT 0, total_questions INTEGER NOT NULL DEFAULT 0, current_turn_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_players (room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, player_name TEXT NOT NULL, avatar_data_url TEXT, order_index INTEGER NOT NULL, score INTEGER NOT NULL DEFAULT 0, correct_count INTEGER NOT NULL DEFAULT 0, incorrect_count INTEGER NOT NULL DEFAULT 0, guardian_used INTEGER NOT NULL DEFAULT 0, seat_switch_used INTEGER NOT NULL DEFAULT 0, joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(room_id,user_id), UNIQUE(room_id,order_index))");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_questions (room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, sequence_no INTEGER NOT NULL, quiz_id TEXT NOT NULL, question_id TEXT NOT NULL, answered_by TEXT REFERENCES users(id) ON DELETE SET NULL, answer_status TEXT CHECK(answer_status IN ('CORRECT','INCORRECT','PROTECTED')), selected_option_id TEXT, answered_at TEXT, PRIMARY KEY(room_id,sequence_no), UNIQUE(room_id,question_id))");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_switch_requests (id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, requester_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, target_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','ACCEPTED','DECLINED')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_rooms_code_status ON group_rooms(access_code,status)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_players_order ON group_room_players(room_id,order_index)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_questions_sequence ON group_room_questions(room_id,sequence_no)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(15,?)","Salas colaborativas de aprendizagem com turnos, placar e poderes por jogador");
+        }
+        if(schemaVersion<16) {
+            jdbc.execute("CREATE TABLE IF NOT EXISTS forum_posts (id TEXT PRIMARY KEY, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, content TEXT NOT NULL CHECK(length(content) BETWEEN 2 AND 2000), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_forum_posts_created ON forum_posts(created_at DESC,id DESC)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_forum_posts_author_created ON forum_posts(author_id,created_at DESC,id DESC)");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS content_reports_v16 (id TEXT PRIMARY KEY, target_type TEXT NOT NULL CHECK(target_type IN ('QUIZ','PLAYER','POST')), target_id TEXT NOT NULL, target_label TEXT NOT NULL, target_author_id TEXT, reporter_id TEXT REFERENCES users(id) ON DELETE SET NULL, reason TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','RESOLVED','DISMISSED')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL, reviewed_at TEXT, resolution_note TEXT NOT NULL DEFAULT '')");
+            jdbc.execute("INSERT OR IGNORE INTO content_reports_v16(id,target_type,target_id,target_label,target_author_id,reporter_id,reason,details,status,created_at,reviewed_by,reviewed_at,resolution_note) SELECT id,target_type,target_id,target_label,target_author_id,reporter_id,reason,details,status,created_at,reviewed_by,reviewed_at,resolution_note FROM content_reports");
+            jdbc.execute("DROP TABLE content_reports");
+            jdbc.execute("ALTER TABLE content_reports_v16 RENAME TO content_reports");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_content_reports_status_created ON content_reports(status,created_at DESC)");
+            jdbc.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_content_reports_open_reporter_target ON content_reports(reporter_id,target_type,target_id) WHERE status='OPEN' AND reporter_id IS NOT NULL");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(16,?)","Fórum público por perfil e denúncias de postagens");
         }
         seedAdmin();
         seedQuizzesOnce();

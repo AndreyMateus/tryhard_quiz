@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/settings/quiz-cover").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/users/**").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/quizzes","/api/categories").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/forum/posts").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/quizzes/popular").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/leaderboard/**").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/attempts/**").authenticated()

@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
   ChevronDown,
   ClipboardCheck,
   ChevronRight,
   CalendarDays,
   ChartNoAxesCombined,
+  BookOpen,
   Brain,
   Contrast,
   Heart,
   GitBranch,
   GraduationCap,
   HelpCircle,
+  Gamepad2,
   LayoutDashboard,
+  MessageSquareText,
   LogOut,
   Megaphone,
   Minus,
@@ -24,11 +29,23 @@ import {
   Sparkles,
   Sun,
   Type,
-  UserRound
+  UserRound,
+  UsersRound
 } from 'lucide-react';
 import { SessionUser } from './api';
 import { themePresets, ThemeId } from './ThemePicker';
 import { SystemNotification } from './notifications';
+
+function MenuCategory({ id, title, description, icon: Icon, open, onToggle, children }: { id: string; title: string; description: string; icon: LucideIcon; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return <section className="profile-menu-category" role="group" aria-label={title}>
+    <button type="button" className="profile-menu-category-trigger" role="menuitem" aria-expanded={open} aria-controls={`profile-category-${id}`} onClick={onToggle}>
+      <span className="profile-menu-category-icon"><Icon size={17} aria-hidden="true" /></span>
+      <span className="profile-menu-category-copy"><strong>{title}</strong><small>{description}</small></span>
+      <ChevronDown size={16} className={open ? 'open' : ''} aria-hidden="true" />
+    </button>
+    <div id={`profile-category-${id}`} className="profile-menu-category-content" role="group" aria-label={title} hidden={!open}>{children}</div>
+  </section>;
+}
 
 type ProfileMenuProps = {
   user: SessionUser;
@@ -42,6 +59,8 @@ type ProfileMenuProps = {
   onOpenProgressionTree: () => void;
   onOpenTeacherMode: () => void;
   onOpenQuizTrail: () => void;
+  onOpenGroupLearning: () => void;
+  onOpenForum: () => void;
   onOpenDiagnosticMode: () => void;
   onOpenDailyChallenge: () => void;
   onOpenAdminDashboard: () => void;
@@ -77,6 +96,8 @@ export default function ProfileMenu({
   onOpenProgressionTree,
   onOpenTeacherMode,
   onOpenQuizTrail,
+  onOpenGroupLearning,
+  onOpenForum,
   onOpenDiagnosticMode,
   onOpenDailyChallenge,
   onOpenAdminDashboard,
@@ -102,6 +123,7 @@ export default function ProfileMenu({
   const [open, setOpen] = useState(false);
   const [palettePickerOpen, setPalettePickerOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -151,6 +173,7 @@ export default function ProfileMenu({
     setOpen(false);
     setPalettePickerOpen(false);
     setNotificationsOpen(false);
+    setOpenCategories({});
     action();
   };
 
@@ -220,13 +243,9 @@ export default function ProfileMenu({
 
           <div className="profile-dropdown-divider" />
 
-          {user.role === 'ADMIN' && <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenAdminNotifications)} role="menuitem">
-            <span className="profile-item-icon orange"><Megaphone size={18} aria-hidden="true" /></span>
-            <div className="profile-item-text"><span className="profile-item-title">Notificações do sistema</span><span className="profile-item-subtitle">Enviar um aviso para os usuários</span></div>
-          </button>}
-
-          {/* Core Shortcuts */}
-          <div className="profile-dropdown-section" role="group" aria-label="Navegação da conta">
+          <div className="profile-menu-categories">
+          <MenuCategory id="learning" title="Aprendizagem" description="Seu progresso e próximos passos" icon={BookOpen} open={!!openCategories.learning} onToggle={() => setOpenCategories(current => ({ ...current, learning: !current.learning }))}>
+            <div className="profile-dropdown-section">
             <button
               type="button"
               className="profile-menu-item"
@@ -259,14 +278,6 @@ export default function ProfileMenu({
               <span className="profile-item-icon purple"><GitBranch size={18} aria-hidden="true" /></span>
               <div className="profile-item-text"><span className="profile-item-title">Árvore de progressão</span><span className="profile-item-subtitle">Desbloqueie trilhas e conteúdos por matéria</span></div>
             </button>
-            <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenTeacherMode)} role="menuitem">
-              <span className="profile-item-icon teal"><GraduationCap size={18} aria-hidden="true" /></span>
-              <div className="profile-item-text"><span className="profile-item-title">Modo professor</span><span className="profile-item-subtitle">Turmas, atividades e desempenho coletivo</span></div>
-            </button>
-            <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenQuizTrail)} role="menuitem">
-              <span className="profile-item-icon blue"><Route size={18} aria-hidden="true" /></span>
-              <div className="profile-item-text"><span className="profile-item-title">Trilha de quizzes</span><span className="profile-item-subtitle">Monte uma sequência de quizzes para jogar</span></div>
-            </button>
             <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenDiagnosticMode)} role="menuitem">
               <span className="profile-item-icon orange"><ClipboardCheck size={18} aria-hidden="true" /></span>
               <div className="profile-item-text"><span className="profile-item-title">Modo diagnóstico</span><span className="profile-item-subtitle">Descubra seu nível inicial em cada matéria</span></div>
@@ -275,7 +286,32 @@ export default function ProfileMenu({
               <span className="profile-item-icon orange"><CalendarDays size={18} /></span>
               <div className="profile-item-text"><span className="profile-item-title">Desafio diário</span><span className="profile-item-subtitle">Ganhe XP e mantenha sua sequência</span></div>
             </button>
+            </div>
+          </MenuCategory>
 
+          <MenuCategory id="play" title="Jogar e comunidade" description="Quizzes, trilhas e conversas" icon={Gamepad2} open={!!openCategories.play} onToggle={() => setOpenCategories(current => ({ ...current, play: !current.play }))}>
+            <div className="profile-dropdown-section">
+            <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenTeacherMode)} role="menuitem">
+              <span className="profile-item-icon teal"><GraduationCap size={18} aria-hidden="true" /></span>
+              <div className="profile-item-text"><span className="profile-item-title">Modo professor</span><span className="profile-item-subtitle">Turmas, atividades e desempenho coletivo</span></div>
+            </button>
+            <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenQuizTrail)} role="menuitem">
+              <span className="profile-item-icon blue"><Route size={18} aria-hidden="true" /></span>
+              <div className="profile-item-text"><span className="profile-item-title">Trilha de quizzes</span><span className="profile-item-subtitle">Monte uma sequência de quizzes para jogar</span></div>
+            </button>
+            <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenGroupLearning)} role="menuitem">
+              <span className="profile-item-icon teal"><UsersRound size={18} aria-hidden="true" /></span>
+              <div className="profile-item-text"><span className="profile-item-title">Grupo de aprendizagem</span><span className="profile-item-subtitle">Crie salas e jogue em equipe por turnos</span></div>
+            </button>
+            <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenForum)} role="menuitem">
+              <span className="profile-item-icon purple"><MessageSquareText size={18} aria-hidden="true" /></span>
+              <div className="profile-item-text"><span className="profile-item-title">Fórum</span><span className="profile-item-subtitle">Converse com a comunidade de aprendizagem</span></div>
+            </button>
+            </div>
+          </MenuCategory>
+
+          <MenuCategory id="account" title="Perfil e criação" description="Sua presença e seus conteúdos" icon={UserRound} open={!!openCategories.account} onToggle={() => setOpenCategories(current => ({ ...current, account: !current.account }))}>
+            <div className="profile-dropdown-section">
             <button
               type="button"
               className="profile-menu-item"
@@ -326,32 +362,18 @@ export default function ProfileMenu({
               </div>
             </button>
 
-            {user.role === 'ADMIN' && (
-              <button
-                type="button"
-                className="profile-menu-item"
-                data-tour-target="admin"
-                onClick={() => handleAction(onOpenAdminDashboard)}
-                role="menuitem"
-              >
-                <span className="profile-item-icon purple">
-                  <ShieldCheck size={18} />
-                </span>
-                <div className="profile-item-text">
-                  <div className="profile-item-row">
-                    <span className="profile-item-title">Painel Administrativo</span>
-                    <span className="profile-badge-admin-sm">ADMIN</span>
-                  </div>
-                  <span className="profile-item-subtitle">Visão global, contas e auditoria</span>
-                </div>
-              </button>
-            )}
-          </div>
+            </div>
+          </MenuCategory>
 
-          <div className="profile-dropdown-divider" />
+          {user.role === 'ADMIN' && <MenuCategory id="admin" title="Administração" description="Ferramentas de gestão da plataforma" icon={ShieldCheck} open={!!openCategories.admin} onToggle={() => setOpenCategories(current => ({ ...current, admin: !current.admin }))}>
+            <div className="profile-dropdown-section">
+              <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenAdminNotifications)} role="menuitem"><span className="profile-item-icon orange"><Megaphone size={18} aria-hidden="true" /></span><div className="profile-item-text"><span className="profile-item-title">Notificações do sistema</span><span className="profile-item-subtitle">Enviar um aviso para os usuários</span></div></button>
+              <button type="button" className="profile-menu-item" data-tour-target="admin" onClick={() => handleAction(onOpenAdminDashboard)} role="menuitem"><span className="profile-item-icon purple"><ShieldCheck size={18} /></span><div className="profile-item-text"><div className="profile-item-row"><span className="profile-item-title">Painel Administrativo</span><span className="profile-badge-admin-sm">ADMIN</span></div><span className="profile-item-subtitle">Visão global, contas e auditoria</span></div></button>
+            </div>
+          </MenuCategory>}
 
-          {/* Quick Preferences: Dark Mode and Palette (like Facebook settings section) */}
-          <div className="profile-dropdown-section" role="group" aria-label="Preferências do sistema">
+          <MenuCategory id="preferences" title="Aparência e acessibilidade" description="Personalize a leitura e o visual" icon={Palette} open={!!openCategories.preferences} onToggle={() => setOpenCategories(current => ({ ...current, preferences: !current.preferences }))}>
+            <div className="profile-dropdown-section">
             {/* Dark Mode Row with Switch */}
             <div className="profile-menu-item-row">
               <span className="profile-item-icon amber">
@@ -450,12 +472,13 @@ export default function ProfileMenu({
                 <button type="button" aria-label="Aumentar tamanho do texto" title="Aumentar tamanho do texto" disabled={fontScale >= 150} onClick={() => onFontScaleChange(Math.min(150, fontScale + 10))}><Plus size={15} aria-hidden="true" /></button>
               </div>
             </div>
-          </div>
+            </div>
+          </MenuCategory>
 
-          <button type="button" className="profile-menu-item profile-guide-item" data-tour-target="restart" onClick={() => handleAction(onOpenWelcomeGuide)} role="menuitem">
-            <span className="profile-item-icon blue"><HelpCircle size={18} aria-hidden="true" /></span>
-            <div className="profile-item-text"><span className="profile-item-title">Refazer o guia</span><span className="profile-item-subtitle">Rever as principais funcionalidades</span></div>
-          </button>
+          <MenuCategory id="help" title="Ajuda" description="Orientações para usar a plataforma" icon={HelpCircle} open={!!openCategories.help} onToggle={() => setOpenCategories(current => ({ ...current, help: !current.help }))}>
+            <div className="profile-dropdown-section"><button type="button" className="profile-menu-item profile-guide-item" data-tour-target="restart" onClick={() => handleAction(onOpenWelcomeGuide)} role="menuitem"><span className="profile-item-icon blue"><HelpCircle size={18} aria-hidden="true" /></span><div className="profile-item-text"><span className="profile-item-title">Refazer o guia</span><span className="profile-item-subtitle">Rever as principais funcionalidades</span></div></button></div>
+          </MenuCategory>
+          </div>
 
           <div className="profile-dropdown-divider" />
 

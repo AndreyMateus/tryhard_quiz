@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Activity, ArrowLeft, Award, BookOpen, CalendarDays, CheckCircle2, Flag, Flame, Instagram, Link2, LockKeyhole, Medal, Target, Trophy, Twitch, UserRound, Youtube, Zap } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
+import ForumPosts from './ForumPosts';
+import type { ReportTarget } from './ReportDialog';
 
 type Reward = { id: string; name: string; type: 'border' | 'font'; level: number; cssClass: string; equipped: boolean };
 type QuizPost = { id: string; title: string; description: string; category: string; difficulty: string; time: number; questionCount: number; coverDataUrl: string | null; authorId: string | null; authorName: string };
@@ -21,7 +23,7 @@ const dateTimeLabel = (value: string) => {
   return Number.isNaN(date.getTime()) ? 'Data indisponível' : date.toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-export default function PublicProfile({ userId, onClose, defaultCover, onStartQuiz, currentUserId, onReportPlayer }: { userId: string; onClose: () => void; defaultCover: string; onStartQuiz: (id: string) => void; currentUserId: string | null; onReportPlayer: (id: string, name: string) => void }) {
+export default function PublicProfile({ userId, onClose, defaultCover, onStartQuiz, currentUserId, onOpenProfile, onReport, onRequestLogin }: { userId: string; onClose: () => void; defaultCover: string; onStartQuiz: (id: string) => void; currentUserId: string | null; onOpenProfile:(id:string)=>void; onReport: (target:ReportTarget)=>void; onRequestLogin:()=>void }) {
   const [player, setPlayer] = useState<PublicPlayer | null>(null);
   const [error, setError] = useState('');
 
@@ -62,7 +64,7 @@ export default function PublicProfile({ userId, onClose, defaultCover, onStartQu
       <div className="public-profile-identity">
         <span className={'public-profile-avatar ' + borderClass}>{player.avatarDataUrl ? <img src={player.avatarDataUrl} alt={'Foto de perfil de ' + player.name} /> : <UserRound size={46} aria-hidden="true" />}</span>
         <div className="public-profile-name-block"><span className="eyebrow">PERFIL DA COMUNIDADE · NÍVEL {player.progress.level}</span><h1 id="public-profile-name" className={fontClass}>{player.name}</h1><p className="public-profile-bio">{player.bio || 'Este jogador ainda não adicionou uma frase ao perfil.'}</p><small><CalendarDays size={14} aria-hidden="true" /> Membro desde {dateLabel(player.createdAt)}</small></div>
-        {currentUserId!==player.id&&<button className="secondary-btn public-profile-report-btn" type="button" onClick={()=>onReportPlayer(player.id,player.name)}><Flag size={16} aria-hidden="true"/> Denunciar jogador</button>}
+        {currentUserId!==player.id&&<button className="secondary-btn public-profile-report-btn" type="button" onClick={()=>onReport({targetType:'PLAYER',targetId:player.id,targetLabel:player.name})}><Flag size={16} aria-hidden="true"/> Denunciar jogador</button>}
       </div>
       <div className="public-profile-socials" aria-label="Redes sociais">
         {socials.length ? socials.map(({ label, url, Icon }) => <a key={label} href={url} target="_blank" rel="noopener noreferrer"><span className="public-social-icon"><Icon size={18} aria-hidden="true" /></span><span>{label}</span></a>) : <span><Link2 size={16} aria-hidden="true" /> Nenhuma rede social adicionada</span>}
@@ -84,6 +86,8 @@ export default function PublicProfile({ userId, onClose, defaultCover, onStartQu
         <span className="public-achievement-icon">{achievement.unlocked ? <Award size={20} aria-hidden="true" /> : <LockKeyhole size={18} aria-hidden="true" />}</span><div className="public-achievement-copy"><strong>{achievement.title}</strong><small>{achievement.description}</small><div className="public-achievement-track" role="progressbar" aria-label={`Progresso: ${achievement.title}`} aria-valuemin={0} aria-valuemax={achievement.goalValue} aria-valuenow={Math.min(achievement.currentValue,achievement.goalValue)}><span style={{ width: `${Math.min(100,Math.round(achievement.currentValue/achievement.goalValue*100))}%` }} /></div><small>{achievement.unlocked ? 'Conquistada' : `${Math.min(achievement.currentValue,achievement.goalValue)} de ${achievement.goalValue}`}</small></div>
       </article>)}</div>
     </section>
+
+    <section className="public-profile-forum" aria-labelledby="public-forum-heading"><div className="public-profile-section-heading"><div><p className="eyebrow">CONVERSAS DA COMUNIDADE</p><h2 id="public-forum-heading">Postagens de {player.name}</h2></div><span>Fórum</span></div><ForumPosts userId={player.id} currentUserId={currentUserId} canCreate={currentUserId===player.id} onOpenProfile={onOpenProfile} onReport={onReport} onRequestLogin={onRequestLogin}/></section>
 
     <section className="public-profile-subjects" aria-labelledby="public-subjects-heading">
       <div className="public-profile-section-heading"><div><p className="eyebrow">DESEMPENHO POR MATÉRIA</p><h2 id="public-subjects-heading">Matérias dominadas</h2></div><span>{player.subjects.filter(subject => subject.mastered).length} dominadas</span></div>

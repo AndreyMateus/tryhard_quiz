@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Flag, X } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 
-export type ReportTarget = { targetType: 'QUIZ' | 'PLAYER'; targetId: string; targetLabel: string };
+export type ReportTarget = { targetType: 'QUIZ' | 'PLAYER' | 'POST'; targetId: string; targetLabel: string };
 const reasons = [
   ['INAPPROPRIATE', 'Conteúdo impróprio'], ['INCORRECT', 'Informação incorreta'], ['SPAM', 'Spam ou propaganda'],
   ['HARASSMENT', 'Assédio ou abuso'], ['IMPERSONATION', 'Falsidade ou impersonação'], ['OTHER', 'Outro motivo']
@@ -34,7 +34,7 @@ export default function ReportDialog({ target, onClose }: { target: ReportTarget
         <p>Sua denúncia sobre “{target.targetLabel}” foi enviada para análise da equipe administrativa.</p>
         <button className="primary-btn auth-submit" type="button" onClick={onClose}>Concluir</button>
       </> : <>
-        <span className="eyebrow">AJUDE A MODERAR A COMUNIDADE</span><h2 id="report-title">Denunciar {target.targetType === 'QUIZ' ? 'quiz' : 'jogador'}</h2>
+        <span className="eyebrow">AJUDE A MODERAR A COMUNIDADE</span><h2 id="report-title">Denunciar {target.targetType === 'QUIZ' ? 'quiz' : target.targetType === 'POST' ? 'postagem' : 'jogador'}</h2>
         <p className="report-target-label">{target.targetLabel}</p>
         <form onSubmit={submit}>
           <label htmlFor="report-reason">Motivo<select id="report-reason" required value={reason} onChange={event => setReason(event.target.value)}><option value="" disabled>Selecione um motivo</option>{reasons.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>

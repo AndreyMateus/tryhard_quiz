@@ -28,6 +28,8 @@ import TeacherMode from './TeacherMode';
 import QuizTrail from './QuizTrail';
 import type { TrailQuiz } from './QuizTrail';
 import DiagnosticMode from './DiagnosticMode';
+import GroupLearning from './GroupLearning';
+import ForumPage from './ForumPage';
 
 type Option = { id: string; text: string };
 type Question = { id: string; text: string; options: Option[] };
@@ -97,6 +99,8 @@ export default function App() {
   const [progressionTreeOpen, setProgressionTreeOpen] = useState(false);
   const [teacherModeOpen, setTeacherModeOpen] = useState(false);
   const [quizTrailOpen, setQuizTrailOpen] = useState(false);
+  const [groupLearningOpen, setGroupLearningOpen] = useState(false);
+  const [forumOpen, setForumOpen] = useState(false);
   const [quizTrailIds, setQuizTrailIds] = useState<string[]>([]);
   const [activeQuizTrail, setActiveQuizTrail] = useState<ActiveQuizTrail | null>(null);
   const [diagnosticModeOpen, setDiagnosticModeOpen] = useState(false);
@@ -311,6 +315,8 @@ export default function App() {
   const closeLearningTrees = () => { setKnowledgeMapOpen(false); setProgressionTreeOpen(false); };
 
   const goHome = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setLearningPage(null);
     setTeacherModeOpen(false);
     closeLearningTrees();
@@ -343,6 +349,8 @@ export default function App() {
   };
 
   const openDashboard = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setLearningPage(null);
@@ -362,6 +370,8 @@ export default function App() {
   };
 
   const openLearningPage = (page: 'review' | 'insights' | 'daily') => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setOnlyFavorites(false); setQuizz100Open(false); setLearningPage(page);
@@ -371,6 +381,8 @@ export default function App() {
   };
 
   const openKnowledgeMap = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     setLearningPage(null); setProgressionTreeOpen(false); setKnowledgeMapOpen(true); setOnlyFavorites(false); setQuizz100Open(false);
     setAdminNotificationsOpen(false); setPublicProfileId(null); setAdminReportsOpen(false);
@@ -379,6 +391,8 @@ export default function App() {
   };
 
   const openProgressionTree = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     setLearningPage(null); setKnowledgeMapOpen(false); setProgressionTreeOpen(true); setOnlyFavorites(false); setQuizz100Open(false);
     setAdminNotificationsOpen(false); setPublicProfileId(null); setAdminReportsOpen(false);
@@ -387,6 +401,8 @@ export default function App() {
   };
 
   const openAdminDashboard = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setLearningPage(null);
@@ -406,6 +422,8 @@ export default function App() {
   };
 
   const openProfile = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setLearningPage(null);
@@ -425,6 +443,8 @@ export default function App() {
   };
 
   const openMyQuizzes = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setDiagnosticModeOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
@@ -444,6 +464,8 @@ export default function App() {
   };
 
   const openReels = (mode: 'REEL' | 'TRYHARD' | 'SURVIVAL' | 'BOSS20' = 'REEL') => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setLearningPage(null);
@@ -464,6 +486,8 @@ export default function App() {
   };
 
   const openLeaderboard = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setLearningPage(null);
@@ -483,6 +507,8 @@ export default function App() {
   };
 
   const openPublicProfile = (id: string) => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setOnlyFavorites(false);
@@ -497,6 +523,8 @@ export default function App() {
   };
 
   const openAdminReports = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setOnlyFavorites(false);
@@ -517,6 +545,8 @@ export default function App() {
   };
 
   const openAdminQuizEditor = (quizId: string) => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setOnlyFavorites(false);
@@ -531,6 +561,8 @@ export default function App() {
 
   const openAdminNotifications = () => {
     if (user?.role !== 'ADMIN') return;
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setOnlyFavorites(false);
@@ -544,6 +576,8 @@ export default function App() {
   };
 
   const openQuizz100 = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setTeacherModeOpen(false);
     closeLearningTrees();
     setOnlyFavorites(false);
@@ -567,6 +601,8 @@ export default function App() {
   };
 
   const startPublishedQuiz = (quizId: string) => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     const quiz = catalog.find(item => item.id === quizId);
     if (!quiz) { goHome(); setApiError('Este quiz não está disponível na biblioteca.'); return; }
     setPublicProfileId(null);
@@ -581,6 +617,8 @@ export default function App() {
   };
 
   const startClassQuiz = (quizId: string, classId: string) => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     const quiz = catalog.find(item => item.id === quizId);
     if (!quiz) { setApiError('Este quiz não está disponível na biblioteca.'); return; }
     setTeacherModeOpen(false);
@@ -593,6 +631,8 @@ export default function App() {
   };
 
   const openTeacherMode = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     setQuizTrailOpen(false);
     setTeacherModeOpen(true);
     setLearningPage(null); closeLearningTrees(); setOnlyFavorites(false); setQuizz100Open(false);
@@ -602,6 +642,8 @@ export default function App() {
   };
 
   const openQuizTrail = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     closeQuiz(); setQuizTrailOpen(true); setTeacherModeOpen(false); setLearningPage(null); closeLearningTrees();
     setOnlyFavorites(false); setQuizz100Open(false); setAdminNotificationsOpen(false); setPublicProfileId(null); setAdminReportsOpen(false);
     setReelsOpen(false); setLeaderboardOpen(false); setDashboardOpen(false); setAdminDashboardOpen(false); setAdminOpen(false); setMyStudioOpen(false); setProfileOpen(false);
@@ -609,10 +651,28 @@ export default function App() {
   };
 
   const openDiagnosticMode = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     closeQuiz(); setDiagnosticModeOpen(true); setTeacherModeOpen(false); setQuizTrailOpen(false);
     setLearningPage(null); closeLearningTrees(); setOnlyFavorites(false); setQuizz100Open(false); setAdminNotificationsOpen(false); setPublicProfileId(null); setAdminReportsOpen(false);
     setReelsOpen(false); setLeaderboardOpen(false); setDashboardOpen(false); setAdminDashboardOpen(false); setAdminOpen(false); setMyStudioOpen(false); setProfileOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openGroupLearning = () => {
+    if(!user){setAuthOpen(true);return;}
+    setForumOpen(false);
+    closeQuiz();setGroupLearningOpen(true);setTeacherModeOpen(false);setQuizTrailOpen(false);setDiagnosticModeOpen(false);
+    setLearningPage(null);closeLearningTrees();setOnlyFavorites(false);setQuizz100Open(false);setAdminNotificationsOpen(false);setPublicProfileId(null);setAdminReportsOpen(false);
+    setReelsOpen(false);setLeaderboardOpen(false);setDashboardOpen(false);setAdminDashboardOpen(false);setAdminOpen(false);setMyStudioOpen(false);setProfileOpen(false);
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
+
+  const openForum = () => {
+    setForumOpen(true);setGroupLearningOpen(false);closeQuiz();setTeacherModeOpen(false);setQuizTrailOpen(false);setDiagnosticModeOpen(false);
+    setLearningPage(null);closeLearningTrees();setOnlyFavorites(false);setQuizz100Open(false);setAdminNotificationsOpen(false);setPublicProfileId(null);setAdminReportsOpen(false);
+    setReelsOpen(false);setLeaderboardOpen(false);setDashboardOpen(false);setAdminDashboardOpen(false);setAdminOpen(false);setMyStudioOpen(false);setProfileOpen(false);
+    window.scrollTo({top:0,behavior:'smooth'});
   };
 
   const startQuizTrail = (ids:string[]) => {
@@ -667,6 +727,8 @@ export default function App() {
   };
 
   const openFavorites = () => {
+    setForumOpen(false);
+    setGroupLearningOpen(false);
     if (!user) { setAuthOpen(true); return; }
     goHome();
     setOnlyFavorites(true);
@@ -687,8 +749,8 @@ export default function App() {
   };
 
   const score = evaluation?.score ?? 0;
-  const appIsHome = !active && !reelsOpen && !leaderboardOpen && !quizz100Open && !knowledgeMapOpen && !progressionTreeOpen && !teacherModeOpen && !quizTrailOpen && !diagnosticModeOpen && !learningPage && !dashboardOpen && !adminDashboardOpen && !adminNotificationsOpen && !adminReportsOpen && !adminOpen && !myStudioOpen && !profileOpen && !publicProfileId;
-  const viewKey = diagnosticModeOpen ? 'diagnostic-mode' : quizTrailOpen ? 'quiz-trail' : teacherModeOpen ? 'teacher-mode' : progressionTreeOpen ? 'progression-tree' : knowledgeMapOpen ? 'knowledge-map' : reelsOpen ? 'reels-' + reelMode : leaderboardOpen ? 'leaderboard' : quizz100Open ? 'quizz100' : learningPage ? `learning-${learningPage}` : adminNotificationsOpen ? 'admin-notifications' : adminReportsOpen ? 'admin-reports' : adminDashboardOpen ? 'admin-dashboard' : publicProfileId ? 'public-profile-' + publicProfileId : profileOpen ? 'profile' : adminOpen ? 'admin' : myStudioOpen ? 'my-quizzes' : dashboardOpen ? 'dashboard' : active ? `attempt-${active.attemptId}-${finished ? 'result' : 'question-' + index}` : 'home';
+  const appIsHome = !active && !forumOpen && !groupLearningOpen && !reelsOpen && !leaderboardOpen && !quizz100Open && !knowledgeMapOpen && !progressionTreeOpen && !teacherModeOpen && !quizTrailOpen && !diagnosticModeOpen && !learningPage && !dashboardOpen && !adminDashboardOpen && !adminNotificationsOpen && !adminReportsOpen && !adminOpen && !myStudioOpen && !profileOpen && !publicProfileId;
+  const viewKey = forumOpen ? 'forum' : groupLearningOpen ? 'group-learning' : diagnosticModeOpen ? 'diagnostic-mode' : quizTrailOpen ? 'quiz-trail' : teacherModeOpen ? 'teacher-mode' : progressionTreeOpen ? 'progression-tree' : knowledgeMapOpen ? 'knowledge-map' : reelsOpen ? 'reels-' + reelMode : leaderboardOpen ? 'leaderboard' : quizz100Open ? 'quizz100' : learningPage ? `learning-${learningPage}` : adminNotificationsOpen ? 'admin-notifications' : adminReportsOpen ? 'admin-reports' : adminDashboardOpen ? 'admin-dashboard' : publicProfileId ? 'public-profile-' + publicProfileId : profileOpen ? 'profile' : adminOpen ? 'admin' : myStudioOpen ? 'my-quizzes' : dashboardOpen ? 'dashboard' : active ? `attempt-${active.attemptId}-${finished ? 'result' : 'question-' + index}` : 'home';
 
   useEffect(() => {
     const previous = previousView.current;
@@ -769,6 +831,8 @@ export default function App() {
                 onOpenProgressionTree={openProgressionTree}
                 onOpenTeacherMode={openTeacherMode}
                 onOpenQuizTrail={openQuizTrail}
+                onOpenGroupLearning={openGroupLearning}
+                onOpenForum={openForum}
                 onOpenDiagnosticMode={openDiagnosticMode}
                 onOpenDailyChallenge={() => openLearningPage('daily')}
                 onOpenAdminDashboard={openAdminDashboard}
@@ -854,7 +918,9 @@ export default function App() {
         )}
       </header>}
 
-      {diagnosticModeOpen ? <DiagnosticMode onClose={goHome} onStartQuiz={startPublishedQuiz} onOpenProgression={openProgressionTree} />
+      {forumOpen ? <ForumPage user={user} onClose={goHome} onOpenProfile={openPublicProfile} onReport={requestReport} onRequestLogin={()=>setAuthOpen(true)} />
+      : groupLearningOpen ? <GroupLearning user={user} categories={categories} quizzes={catalog as TrailQuiz[]} onClose={goHome} onRequestLogin={()=>setAuthOpen(true)} />
+      : diagnosticModeOpen ? <DiagnosticMode onClose={goHome} onStartQuiz={startPublishedQuiz} onOpenProgression={openProgressionTree} />
       : quizTrailOpen ? <QuizTrail quizzes={catalog as TrailQuiz[]} selectedIds={quizTrailIds} onSelectedIdsChange={setQuizTrailIds} onStart={startQuizTrail} onClose={goHome} />
       : teacherModeOpen ? <TeacherMode onClose={goHome} onStartQuiz={startClassQuiz} />
         : progressionTreeOpen ? <ProgressionTree onClose={goHome} onStartQuiz={startPublishedQuiz} />
@@ -867,7 +933,7 @@ export default function App() {
         : leaderboardOpen ? <Leaderboard onClose={goHome} currentUserId={user?.id ?? null} onOpenProfile={openPublicProfile} onReportPlayer={(id,name)=>requestReport({targetType:'PLAYER',targetId:id,targetLabel:name})} />
           : adminNotificationsOpen && user?.role === 'ADMIN' ? <AdminNotifications onClose={openAdminDashboard} onSent={() => void loadNotifications()} />
           : adminReportsOpen ? <AdminReports onClose={openAdminDashboard} onOpenPlayer={openPublicProfile} onEditQuiz={openAdminQuizEditor} />
-          : publicProfileId ? <PublicProfile userId={publicProfileId} onClose={goHome} defaultCover={defaultQuizCover} onStartQuiz={startPublishedQuiz} currentUserId={user?.id ?? null} onReportPlayer={(id,name)=>requestReport({targetType:'PLAYER',targetId:id,targetLabel:name})} />
+        : publicProfileId ? <PublicProfile userId={publicProfileId} onClose={goHome} defaultCover={defaultQuizCover} onStartQuiz={startPublishedQuiz} currentUserId={user?.id ?? null} onOpenProfile={openPublicProfile} onReport={requestReport} onRequestLogin={()=>setAuthOpen(true)} />
           : adminDashboardOpen ? <AdminDashboard onClose={goHome} onDefaultCoverChanged={cover => setDefaultQuizCover(cover || '/default-quiz-cover.png')} onManageQuizzes={() => { setAdminDashboardOpen(false); setAdminEditTarget(undefined); setAdminOpen(true); }} onManageReports={openAdminReports} />
         : profileOpen ? <Profile onClose={goHome} avatarDataUrl={avatarDataUrl} onAvatarChange={value => { setAvatarDataUrl(value); setUser(current => current ? { ...current, avatarDataUrl: value || null } : current); }} onCosmeticsChange={(equippedBorder, equippedFont) => setUser(current => current ? { ...current, equippedBorder, equippedFont } : current)} />
           : adminOpen ? <AdminStudio scope="admin" initialQuizId={adminEditTarget} onClose={openAdminDashboard} onChanged={() => void refreshCatalog()} />
