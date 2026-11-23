@@ -72,7 +72,7 @@ public class ReelRepository {
             difficultyClause=" AND CASE z.difficulty WHEN 'Fácil' THEN 0 WHEN 'Médio' THEN 1 WHEN 'Difícil' THEN 2 ELSE 0 END<=?";
             difficultyOrder="CASE z.difficulty WHEN 'Fácil' THEN 0 WHEN 'Médio' THEN 1 WHEN 'Difícil' THEN 2 ELSE 0 END DESC,";
         }
-        String sql="SELECT q.id question_id,z.id quiz_id,z.title quiz_title,z.category,z.difficulty,z.time_per_question,q.text question_text,q.explanation FROM questions q JOIN quizzes z ON z.id=q.quiz_id WHERE z.published=1 AND EXISTS (SELECT 1 FROM reel_session_categories c WHERE c.session_id=? AND c.category=z.category)"+categoryClause+difficultyClause+unseenClause+avoidClause+" ORDER BY "+difficultyOrder+"RANDOM() LIMIT 1";
+        String sql="SELECT q.id question_id,z.id quiz_id,z.title quiz_title,z.category,z.difficulty,z.time_per_question,q.text question_text,q.explanation FROM questions q JOIN quizzes z ON z.id=q.quiz_id WHERE z.published=1 AND EXISTS (SELECT 1 FROM reel_session_categories c WHERE c.session_id=? AND c.category=z.category)"+categoryClause+difficultyClause+unseenClause+avoidClause+" ORDER BY "+difficultyOrder+"RAND() LIMIT 1";
         java.util.ArrayList<Object> args=new java.util.ArrayList<>();
         args.add(sessionId);
         if(targetCategory!=null) args.add(targetCategory);

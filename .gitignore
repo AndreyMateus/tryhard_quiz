@@ -2,6 +2,7 @@ front-end/node_modules/
 front-end/dist/
 front-end/.env.local
 front-end/.env.*.local
+backend/.env
 backend/target/
 backend/data/
 backend/logs/*.log

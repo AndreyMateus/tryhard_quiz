@@ -13,12 +13,12 @@ import java.util.UUID;
 public class QuizRepository {
     public record OptionData(String id,String text,boolean correct) {}
     public record QuestionData(String id,String text,String explanation,List<OptionData> options) {}
-    public record QuizData(String id,String title,String description,String category,String difficulty,int time,String color,String tag,String coverDataUrl,List<QuestionData> questions) {}
-    public record QuizCard(String id,String title,String description,String category,String difficulty,int time,int questionCount,String color,String tag,String coverDataUrl,String authorId,String authorName) {}
+    public record QuizData(String id,String title,String description,String category,String difficulty,int time,String color,String tag,String coverDataUrl,String approvalStatus,List<QuestionData> questions) {}
+    public record QuizCard(String id,String title,String description,String category,String difficulty,int time,int questionCount,String color,String tag,String coverDataUrl,String authorId,String authorName,String approvalStatus) {}
     public record OptionInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=200) String text,@jakarta.validation.constraints.NotNull Boolean correct) {}
     public record QuestionInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=500) String text,@jakarta.validation.constraints.Size(max=2000) String explanation,@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(min=2,max=5) List<@jakarta.validation.Valid OptionInput> options) {}
     public record QuizInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=120) String title,@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=1000) String description,@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=60) String category,@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="Fácil|Médio|Difícil") String difficulty,@jakarta.validation.constraints.Min(5) @jakarta.validation.constraints.Max(180) int time,@jakarta.validation.constraints.Size(max=700000) String coverDataUrl,@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(min=1,max=50) List<@jakarta.validation.Valid QuestionInput> questions) {}
-    private record QuizHeader(String id,String title,String description,String category,String difficulty,int time,String color,String tag,String coverDataUrl) {}
+    private record QuizHeader(String id,String title,String description,String category,String difficulty,int time,String color,String tag,String coverDataUrl,String approvalStatus) {}
 
     private final JdbcTemplate jdbc;
     public QuizRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
@@ -26,37 +26,43 @@ public class QuizRepository {
     public List<String> categories() { return jdbc.query("SELECT DISTINCT category FROM quizzes WHERE published=1 ORDER BY category",(rs,n)->rs.getString(1)); }
 
     public List<QuizCard> list(String category,String difficulty,String search) {
-        StringBuilder sql=new StringBuilder("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.published=1");
+        StringBuilder sql=new StringBuilder("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,q.approval_status,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.published=1");
         List<Object> args=new ArrayList<>();
         if(category!=null&&!category.isBlank()){sql.append(" AND lower(q.category)=lower(?)");args.add(category);}
         if(difficulty!=null&&!difficulty.isBlank()){sql.append(" AND lower(q.difficulty)=lower(?)");args.add(difficulty);}
         if(search!=null&&!search.isBlank()){sql.append(" AND (lower(q.title) LIKE lower(?) OR lower(q.description) LIKE lower(?))");args.add("%"+search+"%");args.add("%"+search+"%");}
         sql.append(" ORDER BY q.created_at DESC,q.title");
-        return jdbc.query(sql.toString(),(rs,n)->new QuizCard(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getInt("question_count"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url"),rs.getString("author_id"),rs.getString("author_name")),args.toArray());
+        return jdbc.query(sql.toString(),this::quizCard,args.toArray());
     }
 
     public QuizData find(String id) {
-        var quizzes=jdbc.query("SELECT id,title,description,category,difficulty,time_per_question,color,tag,cover_data_url FROM quizzes WHERE id=? AND published=1",(rs,n)->new QuizHeader(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url")),id);
+        var quizzes=jdbc.query("SELECT id,title,description,category,difficulty,time_per_question,color,tag,cover_data_url,approval_status FROM quizzes WHERE id=? AND published=1",(rs,n)->quizHeader(rs),id);
         return quizzes.isEmpty()?null:toQuiz(quizzes.get(0));
     }
 
     public QuizData findForAdmin(String id) {
-        var result=jdbc.query("SELECT id,title,description,category,difficulty,time_per_question,color,tag,cover_data_url FROM quizzes WHERE id=?",(rs,n)->new QuizHeader(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url")),id);
+        var result=jdbc.query("SELECT id,title,description,category,difficulty,time_per_question,color,tag,cover_data_url,approval_status FROM quizzes WHERE id=?",(rs,n)->quizHeader(rs),id);
         return result.isEmpty()?null:toQuiz(result.get(0));
     }
 
-    private QuizData toQuiz(QuizHeader q) { return new QuizData(q.id(),q.title(),q.description(),q.category(),q.difficulty(),q.time(),q.color(),q.tag(),q.coverDataUrl(),questions(q.id())); }
+    private QuizHeader quizHeader(java.sql.ResultSet rs) throws java.sql.SQLException { return new QuizHeader(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url"),rs.getString("approval_status")); }
+    private QuizCard quizCard(java.sql.ResultSet rs,int row) throws java.sql.SQLException { return new QuizCard(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getInt("question_count"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url"),rs.getString("author_id"),rs.getString("author_name"),rs.getString("approval_status")); }
+    private QuizData toQuiz(QuizHeader q) { return new QuizData(q.id(),q.title(),q.description(),q.category(),q.difficulty(),q.time(),q.color(),q.tag(),q.coverDataUrl(),q.approvalStatus(),questions(q.id())); }
 
     public List<QuizCard> listAll() {
-        return jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.published=1 ORDER BY q.created_at DESC,q.title",(rs,n)->new QuizCard(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getInt("question_count"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url"),rs.getString("author_id"),rs.getString("author_name")));
+        return jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,q.approval_status,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.published=1 ORDER BY q.created_at DESC,q.title",this::quizCard);
     }
 
     public List<QuizCard> listMine(String userId) {
-        return jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.author_id=? AND q.published=1 ORDER BY q.created_at DESC,q.title",(rs,n)->new QuizCard(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getInt("question_count"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url"),rs.getString("author_id"),rs.getString("author_name")),userId);
+        return jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,q.approval_status,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.author_id=? AND q.published=1 ORDER BY q.created_at DESC,q.title",this::quizCard,userId);
+    }
+
+    public List<QuizCard> listMineForStudio(String userId) {
+        return jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,q.time_per_question,q.color,q.tag,q.cover_data_url,q.author_id,COALESCE(u.name,'Quizly') author_name,q.approval_status,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id WHERE q.author_id=? AND (q.published=1 OR q.approval_status IN ('PENDING','REJECTED')) ORDER BY q.created_at DESC,q.title",this::quizCard,userId);
     }
 
     public QuizData findOwned(String id,String userId) {
-        var result=jdbc.query("SELECT id,title,description,category,difficulty,time_per_question,color,tag,cover_data_url FROM quizzes WHERE id=? AND author_id=? AND published=1",(rs,n)->new QuizHeader(rs.getString("id"),rs.getString("title"),rs.getString("description"),rs.getString("category"),rs.getString("difficulty"),rs.getInt("time_per_question"),rs.getString("color"),rs.getString("tag"),rs.getString("cover_data_url")),id,userId);
+        var result=jdbc.query("SELECT id,title,description,category,difficulty,time_per_question,color,tag,cover_data_url,approval_status FROM quizzes WHERE id=? AND author_id=? AND (published=1 OR approval_status IN ('PENDING','REJECTED'))",(rs,n)->quizHeader(rs),id,userId);
         return result.isEmpty()?null:toQuiz(result.get(0));
     }
 
@@ -71,25 +77,34 @@ public class QuizRepository {
     }
 
     @Transactional public String create(QuizInput input) { return create(input,null); }
-    @Transactional public String create(QuizInput input,String authorId) { String id=UUID.randomUUID().toString(); save(id,input,authorId); return id; }
+    @Transactional public String create(QuizInput input,String authorId) { return create(input,authorId,true); }
+    @Transactional public String create(QuizInput input,String authorId,boolean communitySubmission) { String id=UUID.randomUUID().toString(); String status=authorId!=null&&communitySubmission&&approvalRequired()?"PENDING":"APPROVED"; save(id,input,authorId,status); return id; }
 
     @Transactional public boolean update(String id,QuizInput input) { return update(id,input,null); }
 
     @Transactional public boolean update(String id,QuizInput input,String ownerId) {
         validateCover(input.coverDataUrl());
+        String resubmissionStatus=approvalRequired()?"PENDING":"APPROVED";
+        int resubmissionPublished=resubmissionStatus.equals("APPROVED")?1:0;
         int changed=ownerId==null
             ?jdbc.update("UPDATE quizzes SET title=?,description=?,category=?,difficulty=?,time_per_question=?,color='lavender',tag='CRIADO PELA COMUNIDADE',cover_data_url=? WHERE id=? AND published=1",input.title().trim(),input.description().trim(),input.category().trim(),input.difficulty(),input.time(),input.coverDataUrl(),id)
-            :jdbc.update("UPDATE quizzes SET title=?,description=?,category=?,difficulty=?,time_per_question=?,color='lavender',tag='CRIADO PELA COMUNIDADE',cover_data_url=? WHERE id=? AND author_id=? AND published=1",input.title().trim(),input.description().trim(),input.category().trim(),input.difficulty(),input.time(),input.coverDataUrl(),id,ownerId);
+            :jdbc.update("UPDATE quizzes SET title=?,description=?,category=?,difficulty=?,time_per_question=?,color='lavender',tag='CRIADO PELA COMUNIDADE',cover_data_url=?,approval_status=CASE WHEN approval_status='REJECTED' THEN ? ELSE approval_status END,published=CASE WHEN approval_status='REJECTED' THEN ? ELSE published END WHERE id=? AND author_id=? AND (published=1 OR approval_status IN ('PENDING','REJECTED'))",input.title().trim(),input.description().trim(),input.category().trim(),input.difficulty(),input.time(),input.coverDataUrl(),resubmissionStatus,resubmissionPublished,id,ownerId);
         if(changed==0)return false;
         jdbc.update("DELETE FROM options WHERE question_id IN (SELECT id FROM questions WHERE quiz_id=?)",id);
         jdbc.update("DELETE FROM questions WHERE quiz_id=?",id);
         insertQuestions(id,input); return true;
     }
 
-    @Transactional public void save(String id,QuizInput input,String authorId) {
+    @Transactional public void save(String id,QuizInput input,String authorId,String approvalStatus) {
         validateCover(input.coverDataUrl());
-        jdbc.update("INSERT INTO quizzes(id,title,description,category,difficulty,time_per_question,color,tag,published,author_id,cover_data_url) VALUES(?,?,?,?,?,?,?,'CRIADO PELA COMUNIDADE',1,?,?)",id,input.title().trim(),input.description().trim(),input.category().trim(),input.difficulty(),input.time(),"lavender",authorId,input.coverDataUrl());
+        jdbc.update("INSERT INTO quizzes(id,title,description,category,difficulty,time_per_question,color,tag,published,author_id,cover_data_url,approval_status) VALUES(?,?,?,?,?,?,?,'CRIADO PELA COMUNIDADE',?,?,?,?)",id,input.title().trim(),input.description().trim(),input.category().trim(),input.difficulty(),input.time(),"lavender",approvalStatus.equals("APPROVED")?1:0,authorId,input.coverDataUrl(),approvalStatus);
         insertQuestions(id,input);
+    }
+
+    public String approvalStatus(String quizId) { return jdbc.query("SELECT approval_status FROM quizzes WHERE id=?",rs->rs.next()?rs.getString(1):null,quizId); }
+    public boolean approvalRequired() { return jdbc.query("SELECT `value` FROM app_metadata WHERE `key`='community_quiz_approval_required'",rs->rs.next()&&"true".equalsIgnoreCase(rs.getString(1))); }
+    @Transactional public boolean reviewApproval(String quizId,boolean approve) {
+        return jdbc.update("UPDATE quizzes SET approval_status=?,published=? WHERE id=? AND approval_status='PENDING'",approve?"APPROVED":"REJECTED",approve?1:0,quizId)>0;
     }
 
     private void validateCover(String dataUrl) {
@@ -117,7 +132,7 @@ public class QuizRepository {
     }
 
     @Transactional public boolean deleteOwned(String id,String userId) {
-        return jdbc.update("UPDATE quizzes SET published=0 WHERE id=? AND author_id=? AND published=1",id,userId)>0;
+        return jdbc.update("UPDATE quizzes SET published=0,approval_status='REJECTED' WHERE id=? AND author_id=? AND (published=1 OR approval_status IN ('PENDING','REJECTED'))",id,userId)>0;
     }
 
     public List<String> favoriteIds(String userId) {
@@ -126,7 +141,7 @@ public class QuizRepository {
 
     public void addFavorite(String userId,String quizId) {
         if(jdbc.queryForObject("SELECT COUNT(*) FROM quizzes WHERE id=? AND published=1",Integer.class,quizId)==0) throw new IllegalArgumentException("Quiz não encontrado");
-        jdbc.update("INSERT OR IGNORE INTO user_favorites(user_id,quiz_id) VALUES(?,?)",userId,quizId);
+        jdbc.update("INSERT IGNORE INTO user_favorites(user_id,quiz_id) VALUES(?,?)",userId,quizId);
     }
 
     public void removeFavorite(String userId,String quizId) { jdbc.update("DELETE FROM user_favorites WHERE user_id=? AND quiz_id=?",userId,quizId); }

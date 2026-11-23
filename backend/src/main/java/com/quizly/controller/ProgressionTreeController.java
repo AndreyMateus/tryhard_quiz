@@ -66,7 +66,7 @@ public class ProgressionTreeController {
             rs->{ masteryBySubject.put(rs.getString("subject"),new Mastery(rs.getLong("answered"),rs.getLong("correct"))); },userId,userId);
 
         Map<String,List<QuizRow>> contentBySubject=new LinkedHashMap<>();
-        jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,(SELECT COUNT(*) FROM questions x WHERE x.quiz_id=q.id) question_count FROM quizzes q WHERE q.published=1 ORDER BY q.category COLLATE NOCASE,q.difficulty COLLATE NOCASE,q.title COLLATE NOCASE",
+        jdbc.query("SELECT q.id,q.title,q.description,q.category,q.difficulty,(SELECT COUNT(*) FROM questions x WHERE x.quiz_id=q.id) question_count FROM quizzes q WHERE q.published=1 ORDER BY q.category,q.difficulty,q.title",
             rs->{String subject=rs.getString("category");contentBySubject.computeIfAbsent(subject,key->new ArrayList<>()).add(new QuizRow(rs.getString("id"),rs.getString("title"),rs.getString("description"),subject,rs.getString("difficulty"),rs.getInt("question_count")));});
 
         int unlockedStages=0,totalStages=contentBySubject.size()*STAGE_KEYS.size();

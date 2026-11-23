@@ -73,9 +73,9 @@ public class LearningController {
         String userId=userId(auth);
         List<Object[]> raw=jdbc.query("""
             SELECT category,is_correct,day FROM (
-              SELECT z.category,aa.is_correct,substr(COALESCE(a.finished_at,a.started_at),1,10) day FROM attempt_answers aa JOIN quiz_attempts a ON a.id=aa.attempt_id JOIN quizzes z ON z.id=a.quiz_id WHERE a.user_id=?
+              SELECT z.category,aa.is_correct,DATE(COALESCE(a.finished_at,a.started_at)) day FROM attempt_answers aa JOIN quiz_attempts a ON a.id=aa.attempt_id JOIN quizzes z ON z.id=a.quiz_id WHERE a.user_id=?
               UNION ALL
-              SELECT z.category,ra.is_correct,substr(ra.answered_at,1,10) day FROM reel_answers ra JOIN reel_sessions s ON s.id=ra.session_id JOIN quizzes z ON z.id=ra.quiz_id WHERE s.user_id=?
+              SELECT z.category,ra.is_correct,DATE(ra.answered_at) day FROM reel_answers ra JOIN reel_sessions s ON s.id=ra.session_id JOIN quizzes z ON z.id=ra.quiz_id WHERE s.user_id=?
             ) WHERE day>=?
             """,(rs,n)->new Object[]{rs.getString(1),rs.getInt(2)!=0,rs.getString(3)},userId,userId,LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(13).toString());
         Map<String,int[]> totals=new HashMap<>(); Map<String,int[]> activity=new HashMap<>();

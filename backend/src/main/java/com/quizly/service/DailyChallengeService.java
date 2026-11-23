@@ -36,7 +36,7 @@ public class DailyChallengeService {
         LocalDate today = LocalDate.now(zone);
         QuizRepository.QuizCard assigned = quizFor(today);
         if (assigned == null || !assigned.id().equals(quizId)) return 0;
-        int inserted = jdbc.update("INSERT OR IGNORE INTO daily_challenge_completions(user_id,challenge_date,quiz_id,attempt_id,bonus_xp) VALUES(?,?,?,?,?)", userId, today.toString(), quizId, attemptId, BONUS_XP);
+        int inserted = jdbc.update("INSERT IGNORE INTO daily_challenge_completions(user_id,challenge_date,quiz_id,attempt_id,bonus_xp) VALUES(?,?,?,?,?)", userId, today.toString(), quizId, attemptId, BONUS_XP);
         if (inserted == 0) return 0;
         experience.awardForDailyChallenge(userId, today.toString(), attemptId, BONUS_XP);
         return BONUS_XP;
@@ -50,7 +50,7 @@ public class DailyChallengeService {
         boolean assignmentIsAvailable = queriedId != null && available.stream().anyMatch(item -> item.id().equals(queriedId));
         if (!assignmentIsAvailable) {
             assignedId = available.get(Math.floorMod(date.toEpochDay(), available.size())).id();
-            jdbc.update("INSERT INTO daily_challenge_assignments(challenge_date,quiz_id) VALUES(?,?) ON CONFLICT(challenge_date) DO UPDATE SET quiz_id=excluded.quiz_id", date.toString(), assignedId);
+            jdbc.update("INSERT INTO daily_challenge_assignments(challenge_date,quiz_id) VALUES(?,?) ON DUPLICATE KEY UPDATE quiz_id=VALUES(quiz_id)", date.toString(), assignedId);
             String fallbackId = assignedId;
             String saved = jdbc.query("SELECT quiz_id FROM daily_challenge_assignments WHERE challenge_date=?", rs -> rs.next() ? rs.getString(1) : fallbackId, date.toString());
             assignedId = saved;

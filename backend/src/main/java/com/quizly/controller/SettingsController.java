@@ -23,7 +23,7 @@ public class SettingsController {
 
     @GetMapping("/settings/quiz-cover")
     public CoverSetting getQuizCover() {
-        String value = jdbc.query("SELECT value FROM app_metadata WHERE key=?", rs -> rs.next() ? rs.getString(1) : null, COVER_KEY);
+        String value = jdbc.query("SELECT `value` FROM app_metadata WHERE `key`=?", rs -> rs.next() ? rs.getString(1) : null, COVER_KEY);
         return new CoverSetting(value == null || value.isBlank() ? null : value);
     }
 
@@ -42,7 +42,7 @@ public class SettingsController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A imagem deve ser JPG e ter até 512 KB.");
             }
         } else value = "";
-        jdbc.update("INSERT INTO app_metadata(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", COVER_KEY, value);
+        jdbc.update("INSERT INTO app_metadata(`key`,`value`) VALUES(?,?) ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)", COVER_KEY, value);
         return new CoverSetting(value.isBlank() ? null : value);
     }
 }

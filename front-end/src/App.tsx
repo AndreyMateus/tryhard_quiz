@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Check, Clock3, Edit3, Flag, Flame, FlaskConical, Globe2, GraduationCap, Heart, Landmark, Lightbulb, LogIn, Menu, Moon, Search, Sun, Trash2, TrendingUp, Trophy, UserRound, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Atom, BookOpen, Check, Clock3, Edit3, FileDown, Flag, Flame, FlaskConical, Globe2, GraduationCap, Heart, Landmark, Lightbulb, LogIn, Menu, Moon, Search, Share2, Sun, Trash2, TrendingUp, Trophy, UserRound, X, Zap } from 'lucide-react';
 import { apiFetch, getToken, responseMessage, saveToken, SessionUser } from './api';
 import AuthDialog from './AuthDialog';
 import AdminStudio from './AdminStudio';
@@ -30,6 +30,7 @@ import type { TrailQuiz } from './QuizTrail';
 import DiagnosticMode from './DiagnosticMode';
 import GroupLearning from './GroupLearning';
 import ForumPage from './ForumPage';
+import { buildQuizResultPdf } from './quizResultPdf';
 
 type Option = { id: string; text: string };
 type Question = { id: string; text: string; options: Option[] };
@@ -71,6 +72,8 @@ export default function App() {
   const [defaultQuizCover, setDefaultQuizCover] = useState('/default-quiz-cover.png');
   const [categories, setCategories] = useState<string[]>([]);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const [resultPdfMessage, setResultPdfMessage] = useState('');
+  const [sharingResultPdf, setSharingResultPdf] = useState(false);
   const [apiError, setApiError] = useState('');
   const [user, setUser] = useState<SessionUser | null>(null);
   const [notifications, setNotifications] = useState<SystemNotification[]>([]);
@@ -256,6 +259,42 @@ export default function App() {
     setSeconds(active.time);
   };
 
+  const createResultPdf = () => {
+    if (!active || !evaluation) return null;
+    const pdf = buildQuizResultPdf({ quizTitle: active.title, category: active.category, playerName: user?.name ?? 'Jogador', score: evaluation.score, totalQuestions: evaluation.totalQuestions, timeSpentSeconds: evaluation.timeSpentSeconds, experienceGained: evaluation.experienceGained, completedAt: new Date(), reviews: evaluation.reviews });
+    const safeName = active.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'quiz';
+    return { file: new File([pdf], `resultado-${safeName}.pdf`, { type: 'application/pdf' }), blob: pdf, filename: `resultado-${safeName}.pdf` };
+  };
+
+  const downloadResultPdf = () => {
+    const result = createResultPdf();
+    if (!result) return;
+    const url = URL.createObjectURL(result.blob);
+    const link = document.createElement('a'); link.href = url; link.download = result.filename; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setResultPdfMessage('PDF do resultado baixado.');
+  };
+
+  const shareResultPdf = async () => {
+    const result = createResultPdf();
+    if (!result) return;
+    setSharingResultPdf(true); setResultPdfMessage('');
+    try {
+      if (navigator.share && navigator.canShare?.({ files: [result.file] })) {
+        await navigator.share({ files: [result.file], title: `Resultado: ${active?.title}`, text: `Meu resultado no quiz ${active?.title}.` });
+        setResultPdfMessage('PDF compartilhado.');
+      } else {
+        const url = URL.createObjectURL(result.blob);
+        const link = document.createElement('a'); link.href = url; link.download = result.filename; link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setResultPdfMessage('Este navegador não compartilha arquivos diretamente. O PDF foi baixado para você anexá-lo onde quiser.');
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setResultPdfMessage('Não foi possível compartilhar o PDF. Baixe o arquivo e tente novamente.');
+    } finally { setSharingResultPdf(false); }
+  };
+
   useEffect(() => {
     if (!active || finished || selected || !current) return;
     const timerId = window.setInterval(() => setSeconds(value => {
@@ -279,6 +318,7 @@ export default function App() {
       return;
     }
     setApiError('');
+    setResultPdfMessage('');
     try {
       const response = await apiFetch('/api/attempts/start', { method: 'POST', body: JSON.stringify({ quizId: quiz.id, ...(classId ? { classId } : {}) }) });
       if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível iniciar o quiz.'));
@@ -930,7 +970,7 @@ export default function App() {
         : learningPage === 'daily' ? <DailyChallenge onClose={goHome} defaultCover={defaultQuizCover} onStartQuiz={startPublishedQuiz} />
       : quizz100Open ? <Quizz100 onClose={goHome} defaultCover={defaultQuizCover} onStartQuiz={startPublishedQuiz} />
         : reelsOpen ? <Reels categories={categories} user={user} mode={reelMode} onModeChange={setReelMode} onRequestLogin={() => setAuthOpen(true)} onExit={goHome} onSessionActiveChange={setReelSessionActive} />
-        : leaderboardOpen ? <Leaderboard onClose={goHome} currentUserId={user?.id ?? null} onOpenProfile={openPublicProfile} onReportPlayer={(id,name)=>requestReport({targetType:'PLAYER',targetId:id,targetLabel:name})} />
+        : leaderboardOpen ? <Leaderboard onClose={goHome} currentUserId={user?.id ?? null} isAdmin={user?.role==='ADMIN'} onOpenProfile={openPublicProfile} onReportPlayer={(id,name)=>requestReport({targetType:'PLAYER',targetId:id,targetLabel:name})} />
           : adminNotificationsOpen && user?.role === 'ADMIN' ? <AdminNotifications onClose={openAdminDashboard} onSent={() => void loadNotifications()} />
           : adminReportsOpen ? <AdminReports onClose={openAdminDashboard} onOpenPlayer={openPublicProfile} onEditQuiz={openAdminQuizEditor} />
         : publicProfileId ? <PublicProfile userId={publicProfileId} onClose={goHome} defaultCover={defaultQuizCover} onStartQuiz={startPublishedQuiz} currentUserId={user?.id ?? null} onOpenProfile={openPublicProfile} onReport={requestReport} onRequestLogin={()=>setAuthOpen(true)} />
@@ -1075,6 +1115,8 @@ export default function App() {
                     {review.explanation && <p className="explanation">{review.explanation}</p>}
                   </li>)}</ol>
                 </section>
+                <div className="result-share-actions"><button className="secondary-btn" type="button" disabled={!evaluation||sharingResultPdf} onClick={()=>void shareResultPdf()}><Share2 size={17} aria-hidden="true"/>{sharingResultPdf?'Preparando PDF…':'Compartilhar resultado em PDF'}</button><button className="secondary-btn" type="button" disabled={!evaluation||sharingResultPdf} onClick={downloadResultPdf}><FileDown size={17} aria-hidden="true"/>Baixar PDF</button></div>
+                {resultPdfMessage&&<p className="result-pdf-message" role="status">{resultPdfMessage}</p>}
                 <div className="result-actions">{activeQuizTrail ? activeQuizTrail.currentIndex+1<activeQuizTrail.quizIds.length ? <><button className="primary-btn" type="button" onClick={startNextQuizInTrail}>Próximo quiz da trilha <ArrowRight size={17} aria-hidden="true" /></button><button className="secondary-btn" type="button" onClick={() => void start(active)}>Refazer este quiz</button><button className="secondary-btn" type="button" onClick={endQuizTrail}>Encerrar trilha</button></> : <><button className="primary-btn" type="button" onClick={endQuizTrail}>Concluir trilha <Check size={17} aria-hidden="true" /></button><button className="secondary-btn" type="button" onClick={() => void start(active)}>Refazer este quiz</button></> : <><button className="primary-btn" type="button" onClick={() => void start(active)}>Tentar novamente <ArrowRight size={17} aria-hidden="true" /></button><button className="secondary-btn" type="button" onClick={closeQuiz}>Escolher outro quiz</button></>}</div>
               </section> : <section className="game-card" aria-labelledby="game-heading">
                 <button className="back-link" type="button" onClick={closeQuiz}><ArrowLeft size={17} aria-hidden="true" /> Sair do quiz</button>

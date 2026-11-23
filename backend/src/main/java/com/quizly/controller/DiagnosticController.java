@@ -38,7 +38,7 @@ public class DiagnosticController {
 
     @GetMapping("/subjects")
     public List<Subject> subjects() {
-        return jdbc.query("SELECT q.category,COUNT(*) question_count FROM quizzes q JOIN questions p ON p.quiz_id=q.id WHERE q.published=1 GROUP BY q.category HAVING COUNT(*)>0 ORDER BY q.category COLLATE NOCASE",(rs,n)->new Subject(rs.getString("category"),rs.getInt("question_count")));
+        return jdbc.query("SELECT q.category,COUNT(*) question_count FROM quizzes q JOIN questions p ON p.quiz_id=q.id WHERE q.published=1 GROUP BY q.category HAVING COUNT(*)>0 ORDER BY q.category",(rs,n)->new Subject(rs.getString("category"),rs.getInt("question_count")));
     }
 
     @PostMapping("/start")
@@ -48,7 +48,7 @@ public class DiagnosticController {
         String userId=userId(authentication);
         String subject=body==null?null:body.get("subject");
         if(subject==null||subject.isBlank()||subject.length()>60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Escolha uma matéria válida para o diagnóstico");
-        List<QuestionRow> rows=jdbc.query("SELECT p.id question_id,q.id quiz_id,q.title,q.difficulty,p.text FROM questions p JOIN quizzes q ON q.id=p.quiz_id WHERE q.published=1 AND q.category=? ORDER BY RANDOM() LIMIT 15",(rs,n)->new QuestionRow(rs.getString("question_id"),rs.getString("quiz_id"),rs.getString("title"),rs.getString("difficulty"),rs.getString("text")),subject.trim());
+        List<QuestionRow> rows=jdbc.query("SELECT p.id question_id,q.id quiz_id,q.title,q.difficulty,p.text FROM questions p JOIN quizzes q ON q.id=p.quiz_id WHERE q.published=1 AND q.category=? ORDER BY RAND() LIMIT 15",(rs,n)->new QuestionRow(rs.getString("question_id"),rs.getString("quiz_id"),rs.getString("title"),rs.getString("difficulty"),rs.getString("text")),subject.trim());
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Não há questões publicadas nesta matéria");
         String sessionId=UUID.randomUUID().toString();
         jdbc.update("INSERT INTO diagnostic_sessions(id,user_id,subject,total_questions) VALUES(?,?,?,?)",sessionId,userId,subject.trim(),rows.size());
@@ -101,7 +101,7 @@ public class DiagnosticController {
             recommendations.add(new Recommendation(gap.quizId(),gap.topic(),subject,gap.masteryPercent(),gap.masteryPercent()<40?"Retome os fundamentos deste conteúdo.":"Pratique mais para consolidar este conteúdo."));
         }
         if(recommendations.isEmpty()) {
-            recommendations.addAll(jdbc.query("SELECT id,title,category FROM quizzes WHERE published=1 AND category=? ORDER BY CASE difficulty WHEN 'Médio' THEN 0 WHEN 'Difícil' THEN 1 ELSE 2 END,title COLLATE NOCASE LIMIT 3",(rs,n)->new Recommendation(rs.getString("id"),rs.getString("title"),rs.getString("category"),overall,"Avance para um novo conteúdo desta matéria."),subject));
+            recommendations.addAll(jdbc.query("SELECT id,title,category FROM quizzes WHERE published=1 AND category=? ORDER BY CASE difficulty WHEN 'Médio' THEN 0 WHEN 'Difícil' THEN 1 ELSE 2 END,title LIMIT 3",(rs,n)->new Recommendation(rs.getString("id"),rs.getString("title"),rs.getString("category"),overall,"Avance para um novo conteúdo desta matéria."),subject));
         }
         String level=overall<40?"Iniciante":overall<70?"Intermediário":overall<85?"Avançado":"Especialista";
         return new Report(subject,total,overall,level,consolidated,partial,gaps,recommendations);

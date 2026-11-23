@@ -25,24 +25,29 @@ import java.util.UUID;
 public class GroupLearningController {
     public record CreateRequest(@NotBlank @Size(min=2,max=80) String name,
                                 @Pattern(regexp="QUIZ|TRAIL|REEL|TRYHARD") String mode,
+                                @Pattern(regexp="COOP|DUEL|TEAMS") String competitionType,
                                 @Size(max=10) List<@NotBlank @Size(max=80) String> quizIds,
                                 @Size(max=10) List<@NotBlank @Size(max=60) String> categories,
                                 @jakarta.validation.constraints.Min(5) @jakarta.validation.constraints.Max(30) Integer questionCount) {}
-    public record JoinRequest(@NotBlank @Size(max=16) String code) {}
+    public record JoinRequest(@NotBlank @Size(max=16) String code,@jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(2) Integer teamNo) {}
     public record AnswerRequest(@NotBlank String selectedOptionId) {}
+    public record SendMessageRequest(@NotBlank @Size(max=500) String content) {}
     public record SwitchRequestInput(@NotBlank String targetUserId) {}
     public record SwitchDecision(@jakarta.validation.constraints.NotNull Boolean accept) {}
     public record Player(String userId,String name,String avatarDataUrl,int order,int score,int correctAnswers,int incorrectAnswers,
-                         boolean guardianUsed,boolean seatSwitchUsed,boolean isCurrentTurn) {}
+                         boolean guardianUsed,boolean guardianActive,boolean seatSwitchUsed,boolean isCurrentTurn,int teamNo) {}
+    public record TeamScore(int teamNo,int score,int correctAnswers,int incorrectAnswers,int players) {}
     public record Option(String id,String text) {}
     public record Question(String quizTitle,String category,String text,List<Option> options) {}
     public record Feedback(String playerName,String status,String correctAnswer,String explanation) {}
     public record SwitchRequestView(String id,String requesterUserId,String requesterName,String targetUserId,String targetName,String status) {}
-    public record RoomView(String id,String code,String name,String mode,String status,String hostUserId,int questionNumber,
+    public record RoomEvent(String id,String playerName,String message,String createdAt) {}
+    public record ChatMessage(String id,String authorId,String authorName,String content,String createdAt) {}
+    public record RoomView(String id,String code,String name,String mode,String competitionType,String status,String hostUserId,int questionNumber,
                            int totalQuestions,String currentTurnUserId,Question currentQuestion,Feedback lastFeedback,
-                           List<Player> players,List<SwitchRequestView> switchRequests) {}
+                           List<Player> players,List<TeamScore> teamScores,List<SwitchRequestView> switchRequests,List<RoomEvent> events,List<ChatMessage> messages) {}
     private record RoomRow(String id,String accessCode,String name,String hostUserId,String mode,String quizIds,String categories,
-                           int questionLimit,String status,int questionNumber,int totalQuestions,int currentTurnOrder) {}
+                           int questionLimit,String status,int questionNumber,int totalQuestions,int currentTurnOrder,String competitionType) {}
     private record QuestionRef(String quizId,String questionId) {}
     private record QuestionMaterial(String quizTitle,String category,String text,String explanation,String correctAnswer,List<Option> options) {}
     private static final TypeReference<List<String>> STRING_LIST=new TypeReference<>(){};
@@ -58,6 +63,7 @@ public class GroupLearningController {
     public RoomView create(@Valid @RequestBody CreateRequest request,Authentication authentication) {
         String userId=claims(authentication).id();
         String mode=request.mode()==null?"QUIZ":request.mode();
+        String competitionType=request.competitionType()==null?"COOP":request.competitionType();
         List<String> quizIds=clean(request.quizIds()),categories=clean(request.categories());
         if("QUIZ".equals(mode)&&(quizIds.size()!=1||!categories.isEmpty())) throw bad("Selecione um quiz para a sala");
         if("TRAIL".equals(mode)&&(quizIds.size()<2||!categories.isEmpty())) throw bad("Selecione de 2 a 10 quizzes para a trilha");
@@ -68,8 +74,8 @@ public class GroupLearningController {
         while(!jdbc.queryForList("SELECT access_code FROM group_rooms WHERE access_code=?",String.class,code).isEmpty());
         Map<String,Object> account=account(userId);
         int questionLimit=request.questionCount()==null?10:request.questionCount();
-        jdbc.update("INSERT INTO group_rooms(id,access_code,name,host_user_id,mode,quiz_ids,categories,question_limit) VALUES(?,?,?,?,?,?,?,?)",
-            id,code,request.name().trim(),userId,mode,write(quizIds),write(categories),questionLimit);
+        jdbc.update("INSERT INTO group_rooms(id,access_code,name,host_user_id,mode,quiz_ids,categories,question_limit,competition_type) VALUES(?,?,?,?,?,?,?,?,?)",
+            id,code,request.name().trim(),userId,mode,write(quizIds),write(categories),questionLimit,competitionType);
         jdbc.update("INSERT INTO group_room_players(room_id,user_id,player_name,avatar_data_url,order_index) VALUES(?,?,?,?,0)",id,userId,account.get("name"),account.get("avatar_data_url"));
         return view(requireRoom(code),userId);
     }
@@ -81,14 +87,35 @@ public class GroupLearningController {
         if(!"LOBBY".equals(room.status())) throw new ResponseStatusException(HttpStatus.CONFLICT,"A partida já começou e não aceita novos jogadores");
         if(!jdbc.queryForList("SELECT user_id FROM group_room_players WHERE room_id=? AND user_id=?",String.class,room.id(),userId).isEmpty()) return view(room,userId);
         int players=jdbc.queryForObject("SELECT COUNT(*) FROM group_room_players WHERE room_id=?",Integer.class,room.id());
-        if(players>=12) throw new ResponseStatusException(HttpStatus.CONFLICT,"Esta sala já atingiu o limite de 12 jogadores");
+        int maxPlayers="DUEL".equals(room.competitionType())?2:12;
+        if(players>=maxPlayers) throw new ResponseStatusException(HttpStatus.CONFLICT,"Esta sala já atingiu o limite de jogadores");
+        int teamNo;
+        if("DUEL".equals(room.competitionType())) teamNo=2;
+        else if("TEAMS".equals(room.competitionType())) {
+            int desired=request.teamNo()==null?1:request.teamNo();
+            int teamSize=jdbc.queryForObject("SELECT COUNT(*) FROM group_room_players WHERE room_id=? AND team_no=?",Integer.class,room.id(),desired);
+            if(teamSize>=6) throw new ResponseStatusException(HttpStatus.CONFLICT,"Esta equipe já atingiu o limite de 6 jogadores");
+            teamNo=desired;
+        } else teamNo=1;
         Map<String,Object> account=account(userId);
-        jdbc.update("INSERT INTO group_room_players(room_id,user_id,player_name,avatar_data_url,order_index) VALUES(?,?,?,?,?)",room.id(),userId,account.get("name"),account.get("avatar_data_url"),players);
+        jdbc.update("INSERT INTO group_room_players(room_id,user_id,player_name,avatar_data_url,order_index,team_no) VALUES(?,?,?,?,?,?)",room.id(),userId,account.get("name"),account.get("avatar_data_url"),players,teamNo);
         return view(requireRoom(room.accessCode()),userId);
     }
 
     @GetMapping("/{code}")
     public RoomView get(@PathVariable String code,Authentication authentication) { String userId=claims(authentication).id();return view(requireRoom(code),userId); }
+
+    @PostMapping("/{code}/messages")
+    @Transactional
+    public RoomView sendMessage(@PathVariable String code,@Valid @RequestBody SendMessageRequest request,Authentication authentication) {
+        String userId=claims(authentication).id();RoomRow room=requireRoom(code);requireMember(room.id(),userId);
+        if("FINISHED".equals(room.status())) throw new ResponseStatusException(HttpStatus.CONFLICT,"O chat foi encerrado junto com a partida");
+        Map<String,Object> account=account(userId);
+        String content=request.content().strip();
+        if(content.isBlank()||content.length()>500) throw bad("A mensagem deve ter de 1 a 500 caracteres");
+        jdbc.update("INSERT INTO group_room_messages(id,room_id,author_id,author_name,content) VALUES(?,?,?,?,?)",UUID.randomUUID().toString(),room.id(),userId,account.get("name"),content);
+        return view(requireRoom(room.accessCode()),userId);
+    }
 
     @DeleteMapping("/{code}/leave")
     @Transactional
@@ -101,8 +128,11 @@ public class GroupLearningController {
         if("PLAYING".equals(room.status())) {
             activeTurnUser=jdbc.queryForList("SELECT user_id FROM group_room_players WHERE room_id=? AND order_index=?",String.class,room.id(),room.currentTurnOrder()).stream().findFirst().orElse("");
             if(activeTurnUser.equals(userId)) {
-                int leavingIndex=ordered.indexOf(userId);
-                activeTurnUser=ordered.get((leavingIndex+1)%ordered.size());
+                if(!"COOP".equals(room.competitionType())) {
+                    List<Integer> team=jdbc.queryForList("SELECT team_no FROM group_room_players WHERE room_id=? AND user_id=?",Integer.class,room.id(),userId);
+                    if(!team.isEmpty()) activeTurnUser=jdbc.queryForList("SELECT user_id FROM group_room_players WHERE room_id=? AND team_no<>? ORDER BY CASE WHEN order_index>? THEN 0 ELSE 1 END,order_index LIMIT 1",String.class,room.id(),team.get(0),room.currentTurnOrder()).stream().findFirst().orElse("");
+                }
+                if(activeTurnUser.isBlank()||activeTurnUser.equals(userId)) { int leavingIndex=ordered.indexOf(userId);activeTurnUser=ordered.get((leavingIndex+1)%ordered.size()); }
             }
         }
         jdbc.update("DELETE FROM group_room_switch_requests WHERE room_id=? AND (requester_user_id=? OR target_user_id=?)",room.id(),userId,userId);
@@ -125,7 +155,12 @@ public class GroupLearningController {
         String userId=claims(authentication).id(); RoomRow room=requireRoom(code); requireMember(room.id(),userId); requireHost(room,userId);
         if(!"LOBBY".equals(room.status())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Esta sala já foi iniciada");
         int members=jdbc.queryForObject("SELECT COUNT(*) FROM group_room_players WHERE room_id=?",Integer.class,room.id());
-        if(members<2) throw bad("Convide pelo menos outro jogador antes de iniciar");
+        if("DUEL".equals(room.competitionType())&&members!=2) throw bad("O duelo precisa ter exatamente dois jogadores");
+        if("TEAMS".equals(room.competitionType())) {
+            int first=jdbc.queryForObject("SELECT COUNT(*) FROM group_room_players WHERE room_id=? AND team_no=1",Integer.class,room.id());
+            int second=jdbc.queryForObject("SELECT COUNT(*) FROM group_room_players WHERE room_id=? AND team_no=2",Integer.class,room.id());
+            if(first<2||second<2) throw bad("Cada equipe precisa ter pelo menos dois jogadores");
+        } else if(members<2) throw bad("Convide pelo menos outro jogador antes de iniciar");
         List<QuestionRef> questions=new ArrayList<>();
         if("QUIZ".equals(room.mode())||"TRAIL".equals(room.mode())) {
             for(String quizId:read(room.quizIds())) {
@@ -138,7 +173,7 @@ public class GroupLearningController {
             String placeholders=String.join(",",java.util.Collections.nCopies(categories.size(),"?"));
             Object[] args=new Object[categories.size()+1];for(int i=0;i<categories.size();i++)args[i]=categories.get(i);args[categories.size()]=room.questionLimit();
             String difficultyOrder=room.mode().equals("TRYHARD")?"CASE WHEN lower(z.difficulty) LIKE '%dif%' THEN 0 WHEN lower(z.difficulty) LIKE '%med%' OR lower(z.difficulty) LIKE '%méd%' THEN 1 ELSE 2 END,":"";
-            questions.addAll(jdbc.query("SELECT q.quiz_id,q.id question_id FROM questions q JOIN quizzes z ON z.id=q.quiz_id WHERE z.published=1 AND z.category IN ("+placeholders+") ORDER BY "+difficultyOrder+"RANDOM() LIMIT ?",(rs,n)->new QuestionRef(rs.getString("quiz_id"),rs.getString("question_id")),args));
+            questions.addAll(jdbc.query("SELECT q.quiz_id,q.id question_id FROM questions q JOIN quizzes z ON z.id=q.quiz_id WHERE z.published=1 AND z.category IN ("+placeholders+") ORDER BY "+difficultyOrder+"RAND() LIMIT ?",(rs,n)->new QuestionRef(rs.getString("quiz_id"),rs.getString("question_id")),args));
             if(questions.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Não existem questões publicadas nas matérias selecionadas");
         }
         int limit=requestedQuestionCount(room);
@@ -161,18 +196,32 @@ public class GroupLearningController {
         List<Integer> selectedCorrect=request.selectedOptionId()==null?List.of():jdbc.queryForList("SELECT is_correct FROM options WHERE id=? AND question_id=?",Integer.class,request.selectedOptionId(),questionId);
         if(request.selectedOptionId()!=null&&selectedCorrect.isEmpty()) throw bad("A alternativa selecionada não pertence à pergunta atual");
         boolean correct=!selectedCorrect.isEmpty()&&selectedCorrect.get(0)!=0;
-        int guardianUsed=jdbc.queryForObject("SELECT guardian_used FROM group_room_players WHERE room_id=? AND user_id=?",Integer.class,room.id(),userId);
-        boolean protectedError=!correct&&guardianUsed==0;
+        Map<String,Object> player=jdbc.queryForList("SELECT guardian_active FROM group_room_players WHERE room_id=? AND user_id=?",room.id(),userId).get(0);
+        boolean protectedError=!correct&&((Number)player.get("guardian_active")).intValue()!=0;
         String status=correct?"CORRECT":protectedError?"PROTECTED":"INCORRECT";
         if(correct) jdbc.update("UPDATE group_room_players SET score=score+1,correct_count=correct_count+1 WHERE room_id=? AND user_id=?",room.id(),userId);
-        else if(protectedError) jdbc.update("UPDATE group_room_players SET guardian_used=1 WHERE room_id=? AND user_id=?",room.id(),userId);
+        else if(protectedError) jdbc.update("UPDATE group_room_players SET guardian_active=0 WHERE room_id=? AND user_id=?",room.id(),userId);
         else jdbc.update("UPDATE group_room_players SET incorrect_count=incorrect_count+1 WHERE room_id=? AND user_id=?",room.id(),userId);
         jdbc.update("UPDATE group_room_questions SET answered_by=?,answer_status=?,selected_option_id=?,answered_at=CURRENT_TIMESTAMP WHERE room_id=? AND sequence_no=?",userId,status,"PROTECTED".equals(status)?null:request.selectedOptionId(),room.id(),room.questionNumber());
-        List<Integer> order=jdbc.queryForList("SELECT order_index FROM group_room_players WHERE room_id=? ORDER BY order_index",Integer.class,room.id());
-        int currentIndex=order.indexOf(room.currentTurnOrder()),nextTurn=order.get((currentIndex+1)%order.size());
+        int nextTurn=nextTurnOrder(room,userId);
         int nextQuestion=room.questionNumber()+1;
         String nextStatus=nextQuestion>room.totalQuestions()?"FINISHED":"PLAYING";
         jdbc.update("UPDATE group_rooms SET question_number=?,current_turn_order=?,status=? WHERE id=?",Math.min(nextQuestion,room.totalQuestions()),nextTurn,nextStatus,room.id());
+        return view(requireRoom(room.accessCode()),userId);
+    }
+
+    @PostMapping("/{code}/skills/guardian")
+    @Transactional
+    public RoomView activateGuardian(@PathVariable String code,Authentication authentication) {
+        String userId=claims(authentication).id();RoomRow room=requireRoom(code);requireMember(room.id(),userId);
+        if(!"PLAYING".equals(room.status())) throw new ResponseStatusException(HttpStatus.CONFLICT,"O Anjo da Guarda só pode ser ativado durante a partida");
+        List<String> current=jdbc.queryForList("SELECT user_id FROM group_room_players WHERE room_id=? AND order_index=?",String.class,room.id(),room.currentTurnOrder());
+        if(current.isEmpty()||!current.get(0).equals(userId)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Ative a habilidade somente no seu turno");
+        List<String> names=jdbc.queryForList("SELECT player_name FROM group_room_players WHERE room_id=? AND user_id=?",String.class,room.id(),userId);
+        int activated=jdbc.update("UPDATE group_room_players SET guardian_used=1,guardian_active=1 WHERE room_id=? AND user_id=? AND guardian_used=0 AND order_index=?",room.id(),userId,room.currentTurnOrder());
+        if(activated!=1||names.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Você já usou o Anjo da Guarda nesta partida ou não está mais no seu turno");
+        String playerName=names.get(0);
+        jdbc.update("INSERT INTO group_room_events(id,room_id,player_name,message) VALUES(?,?,?,?)",UUID.randomUUID().toString(),room.id(),playerName,playerName+" ativou o Anjo da Guarda. O próximo erro ficará protegido.");
         return view(requireRoom(room.accessCode()),userId);
     }
 
@@ -227,8 +276,10 @@ public class GroupLearningController {
 
     private RoomView view(RoomRow room,String viewerId) {
         requireMember(room.id(),viewerId);
-        List<Player> players=jdbc.query("SELECT user_id,player_name,avatar_data_url,order_index,score,correct_count,incorrect_count,guardian_used,seat_switch_used FROM group_room_players WHERE room_id=? ORDER BY order_index",
-            (rs,n)->new Player(rs.getString("user_id"),rs.getString("player_name"),rs.getString("avatar_data_url"),rs.getInt("order_index"),rs.getInt("score"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getInt("guardian_used")!=0,rs.getInt("seat_switch_used")!=0,rs.getInt("order_index")==room.currentTurnOrder()),room.id());
+        List<Player> players=jdbc.query("SELECT user_id,player_name,avatar_data_url,order_index,score,correct_count,incorrect_count,guardian_used,guardian_active,seat_switch_used,team_no FROM group_room_players WHERE room_id=? ORDER BY order_index",
+            (rs,n)->new Player(rs.getString("user_id"),rs.getString("player_name"),rs.getString("avatar_data_url"),rs.getInt("order_index"),rs.getInt("score"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getInt("guardian_used")!=0,rs.getInt("guardian_active")!=0,rs.getInt("seat_switch_used")!=0,rs.getInt("order_index")==room.currentTurnOrder(),rs.getInt("team_no")),room.id());
+        List<TeamScore> teamScores=jdbc.query("SELECT team_no,SUM(score) score,SUM(correct_count) correct_count,SUM(incorrect_count) incorrect_count,COUNT(*) players FROM group_room_players WHERE room_id=? GROUP BY team_no ORDER BY team_no",
+            (rs,n)->new TeamScore(rs.getInt("team_no"),rs.getInt("score"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getInt("players")),room.id());
         String currentUser=players.stream().filter(Player::isCurrentTurn).map(Player::userId).findFirst().orElse(null);
         Question currentQuestion=null;
         if("PLAYING".equals(room.status())) {
@@ -240,14 +291,27 @@ public class GroupLearningController {
         if(!last.isEmpty()) {Map<String,Object> row=last.get(0);feedback=new Feedback(String.valueOf(row.get("player_name")),String.valueOf(row.get("answer_status")),String.valueOf(row.get("correct_answer")),String.valueOf(row.get("explanation")));}
         List<SwitchRequestView> requests=jdbc.query("SELECT r.id,r.requester_user_id,a.name requester_name,r.target_user_id,b.name target_name,r.status FROM group_room_switch_requests r JOIN users a ON a.id=r.requester_user_id JOIN users b ON b.id=r.target_user_id WHERE r.room_id=? AND r.status='PENDING' ORDER BY r.created_at",
             (rs,n)->new SwitchRequestView(rs.getString("id"),rs.getString("requester_user_id"),rs.getString("requester_name"),rs.getString("target_user_id"),rs.getString("target_name"),rs.getString("status")),room.id());
-        return new RoomView(room.id(),room.accessCode(),room.name(),room.mode(),room.status(),room.hostUserId(),room.questionNumber(),room.totalQuestions(),currentUser,currentQuestion,feedback,players,requests);
+        List<RoomEvent> events=jdbc.query("SELECT id,player_name,message,created_at FROM group_room_events WHERE room_id=? ORDER BY created_at DESC,id DESC LIMIT 6",
+            (rs,n)->new RoomEvent(rs.getString("id"),rs.getString("player_name"),rs.getString("message"),rs.getString("created_at")),room.id());
+        List<ChatMessage> messages=jdbc.query("SELECT id,author_id,author_name,content,created_at FROM (SELECT id,author_id,author_name,content,created_at FROM group_room_messages WHERE room_id=? ORDER BY created_at DESC,id DESC LIMIT 60) recent ORDER BY created_at,id",
+            (rs,n)->new ChatMessage(rs.getString("id"),rs.getString("author_id"),rs.getString("author_name"),rs.getString("content"),rs.getString("created_at")),room.id());
+        return new RoomView(room.id(),room.accessCode(),room.name(),room.mode(),room.competitionType(),room.status(),room.hostUserId(),room.questionNumber(),room.totalQuestions(),currentUser,currentQuestion,feedback,players,teamScores,requests,events,messages);
     }
 
     private RoomRow requireRoom(String code) {
-        List<RoomRow> rows=jdbc.query("SELECT id,access_code,name,host_user_id,mode,quiz_ids,categories,question_limit,status,question_number,total_questions,current_turn_order FROM group_rooms WHERE access_code=?",(rs,n)->new RoomRow(rs.getString("id"),rs.getString("access_code"),rs.getString("name"),rs.getString("host_user_id"),rs.getString("mode"),rs.getString("quiz_ids"),rs.getString("categories"),rs.getInt("question_limit"),rs.getString("status"),rs.getInt("question_number"),rs.getInt("total_questions"),rs.getInt("current_turn_order")),code.trim().toUpperCase());
+        List<RoomRow> rows=jdbc.query("SELECT id,access_code,name,host_user_id,mode,quiz_ids,categories,question_limit,status,question_number,total_questions,current_turn_order,competition_type FROM group_rooms WHERE access_code=?",(rs,n)->new RoomRow(rs.getString("id"),rs.getString("access_code"),rs.getString("name"),rs.getString("host_user_id"),rs.getString("mode"),rs.getString("quiz_ids"),rs.getString("categories"),rs.getInt("question_limit"),rs.getString("status"),rs.getInt("question_number"),rs.getInt("total_questions"),rs.getInt("current_turn_order"),rs.getString("competition_type")),code.trim().toUpperCase());
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Sala não encontrada. Confira o código de convite.");return rows.get(0);
     }
     private void requireMember(String roomId,String userId) { if(jdbc.queryForList("SELECT user_id FROM group_room_players WHERE room_id=? AND user_id=?",String.class,roomId,userId).isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Você não participa desta sala"); }
+    private int nextTurnOrder(RoomRow room,String answeredUserId) {
+        List<Integer> currentTeam=jdbc.queryForList("SELECT team_no FROM group_room_players WHERE room_id=? AND user_id=?",Integer.class,room.id(),answeredUserId);
+        if(!"COOP".equals(room.competitionType())&&!currentTeam.isEmpty()) {
+            List<Integer> opponent=jdbc.queryForList("SELECT order_index FROM group_room_players WHERE room_id=? AND team_no<>? ORDER BY CASE WHEN order_index>? THEN 0 ELSE 1 END,order_index LIMIT 1",Integer.class,room.id(),currentTeam.get(0),room.currentTurnOrder());
+            if(!opponent.isEmpty()) return opponent.get(0);
+        }
+        List<Integer> next=jdbc.queryForList("SELECT order_index FROM group_room_players WHERE room_id=? ORDER BY CASE WHEN order_index>? THEN 0 ELSE 1 END,order_index LIMIT 1",Integer.class,room.id(),room.currentTurnOrder());
+        return next.get(0);
+    }
     private void requireHost(RoomRow room,String userId) { if(!room.hostUserId().equals(userId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Somente quem criou a sala pode iniciar a partida"); }
     private Map<String,Object> account(String userId) { List<Map<String,Object>> rows=jdbc.queryForList("SELECT name,avatar_data_url FROM users WHERE id=?",userId);if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);return rows.get(0); }
     private TokenService.Claims claims(Authentication auth) { if(auth==null||!(auth.getPrincipal() instanceof TokenService.Claims claims))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Entre para participar de uma sala");return claims; }

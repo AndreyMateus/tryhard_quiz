@@ -26,7 +26,7 @@ public class MyQuizController {
     public MyQuizController(QuizRepository quizzes,AuditRepository audit) { this.quizzes=quizzes; this.audit=audit; }
 
     @GetMapping @Operation(summary = "Listar meus quizzes")
-    public List<QuizRepository.QuizCard> list(Authentication auth) { return quizzes.listMine(userId(auth)); }
+    public List<QuizRepository.QuizCard> list(Authentication auth) { return quizzes.listMineForStudio(userId(auth)); }
     @GetMapping("/{id}") @Operation(summary = "Consultar um quiz próprio")
     public QuizRepository.QuizData get(@PathVariable String id,Authentication auth) {
         var quiz=quizzes.findOwned(id,userId(auth));
@@ -35,7 +35,7 @@ public class MyQuizController {
     }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) @Operation(summary = "Criar um quiz próprio")
     public Map<String,String> create(@Valid @RequestBody QuizRepository.QuizInput input,Authentication auth) {
-        try { String owner=userId(auth); String id=quizzes.create(input,owner); audit.record(owner,role(auth),"QUIZ_CREATED","QUIZ",id,input.title()); return Map.of("id",id); }
+        try { String owner=userId(auth); String actorRole=role(auth); String id=quizzes.create(input,owner,!"ADMIN".equals(actorRole)); String status=quizzes.approvalStatus(id); audit.record(owner,actorRole,status.equals("PENDING")?"QUIZ_SUBMITTED_FOR_APPROVAL":"QUIZ_CREATED","QUIZ",id,input.title()); return Map.of("id",id,"approvalStatus",status); }
         catch(IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,e.getMessage()); }
     }
     @PutMapping("/{id}") @Operation(summary = "Atualizar um quiz próprio")

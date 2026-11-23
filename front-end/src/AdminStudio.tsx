@@ -5,7 +5,7 @@ import Breadcrumbs from './Breadcrumbs';
 
 type OptionDraft = { text: string; correct: boolean };
 type QuestionDraft = { text: string; explanation: string; options: OptionDraft[] };
-type QuizRow = { id: string; title: string; description: string; category: string; questionCount: number; authorName: string };
+type QuizRow = { id: string; title: string; description: string; category: string; questionCount: number; authorName: string; approvalStatus: 'APPROVED'|'PENDING'|'REJECTED' };
 type QuizDetails = QuizRow & { description: string; difficulty: 'Fácil' | 'Médio' | 'Difícil'; time: number; coverDataUrl: string | null; questions: { text: string; explanation: string; options: OptionDraft[] }[] };
 const newQuestion = (): QuestionDraft => ({ text: '', explanation: '', options: [{ text: '', correct: true }, { text: '', correct: false }] });
 const defaultCover = '/default-quiz-cover.png';
@@ -135,7 +135,8 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
         body: JSON.stringify({ title, description, category, difficulty, time, coverDataUrl, questions })
       });
       if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível salvar o quiz.'));
-      setMessage(editingId ? 'Quiz atualizado na biblioteca.' : 'Quiz publicado na biblioteca.');
+      const result=editingId?null:await response.json() as {approvalStatus?:string};
+      setMessage(editingId ? 'Quiz atualizado.' : result?.approvalStatus==='PENDING' ? 'Quiz enviado para aprovação. Ele aparecerá na biblioteca depois da análise de um admin.' : 'Quiz publicado na biblioteca.');
       reset();
       onChanged();
       await load();
@@ -224,7 +225,7 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
         {!error && !quizzes.length && <p className="studio-list-empty">Nenhum quiz publicado ainda.</p>}
         {quizzes.length > 0 && filteredQuizzes.length === 0 && <p className="studio-list-empty" role="status">Nenhum quiz corresponde à busca.</p>}
         {filteredQuizzes.map(quiz => <article key={quiz.id}>
-          <div><b>{quiz.title}</b><small className="studio-quiz-author">Por {quiz.authorName || 'Quizly'}</small><small>{quiz.category} · {quiz.questionCount} perguntas</small></div>
+          <div><b>{quiz.title}</b><small className="studio-quiz-author">Por {quiz.authorName || 'Quizly'}</small><small>{quiz.category} · {quiz.questionCount} perguntas</small><small className={'studio-quiz-status '+quiz.approvalStatus.toLowerCase()}>{quiz.approvalStatus==='PENDING'?'Aguardando aprovação':quiz.approvalStatus==='REJECTED'?'Recusado · edite para reenviar':'Publicado'}</small></div>
           <div className="studio-row-actions"><button type="button" onClick={() => void edit(quiz.id)} aria-label={'Editar ' + quiz.title}><Edit3 size={17} aria-hidden="true" /></button><button type="button" onClick={() => void remove(quiz.id)} aria-label={'Excluir ' + quiz.title}><Trash2 size={17} aria-hidden="true" /></button></div>
         </article>)}
       </aside>

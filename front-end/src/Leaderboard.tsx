@@ -1,5 +1,5 @@
 import { CSSProperties, MouseEvent, useEffect, useState } from 'react';
-import { Crown, Flag, Flame, Medal, RefreshCw, Trophy, UserRound } from 'lucide-react';
+import { Archive, Crown, Flag, Flame, Medal, RefreshCw, Trophy, UserRound } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
 
@@ -12,12 +12,14 @@ const formatDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('pt-BR');
 };
 
-export default function Leaderboard({ onClose, currentUserId, onOpenProfile, onReportPlayer }: { onClose: () => void; currentUserId: string | null; onOpenProfile: (id: string) => void; onReportPlayer: (id: string, name: string) => void }) {
+export default function Leaderboard({ onClose, currentUserId, isAdmin=false, onOpenProfile, onReportPlayer }: { onClose: () => void; currentUserId: string | null; isAdmin?: boolean; onOpenProfile: (id: string) => void; onReportPlayer: (id: string, name: string) => void }) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [seasons,setSeasons]=useState<Season[]>([]);
   const [selectedSeasonId,setSelectedSeasonId]=useState('CURRENT');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [seasonActionBusy, setSeasonActionBusy] = useState(false);
+  const [seasonMessage, setSeasonMessage] = useState('');
   const [playerMenu, setPlayerMenu] = useState<{ player: Player; x: number; y: number } | null>(null);
 
   const load = async (seasonId=selectedSeasonId) => {
@@ -34,6 +36,21 @@ export default function Leaderboard({ onClose, currentUserId, onOpenProfile, onR
     } finally {
       setLoading(false);
     }
+  };
+
+  const startNextSeason = async () => {
+    if (!isAdmin || seasonActionBusy) return;
+    if (!window.confirm('Encerrar a temporada atual e iniciar a próxima? O resultado atual será arquivado permanentemente e continuará disponível no histórico.')) return;
+    setSeasonActionBusy(true); setError(''); setSeasonMessage('');
+    try {
+      const response=await apiFetch('/api/admin/rankings/reset',{method:'POST',body:JSON.stringify({ranking:'players'})});
+      if(!response.ok) throw new Error(await responseMessage(response,'Não foi possível iniciar a próxima temporada.'));
+      const result=await response.json() as {message:string};
+      setSeasonMessage(result.message);
+      await load('CURRENT');
+    } catch(reason) {
+      setError(reason instanceof Error?reason.message:'Não foi possível iniciar a próxima temporada.');
+    } finally { setSeasonActionBusy(false); }
   };
 
   useEffect(() => { void load('CURRENT'); }, []);
@@ -71,6 +88,9 @@ export default function Leaderboard({ onClose, currentUserId, onOpenProfile, onR
     </header>
 
     <section className="leaderboard-season-toolbar" aria-label="Selecionar temporada do ranking"><div><label htmlFor="leaderboard-season-select">Temporada</label><select id="leaderboard-season-select" value={selectedSeasonId} onChange={event=>void load(event.target.value)} disabled={loading}>{seasons.map(season=><option key={season.id} value={season.id}>{season.active?`Temporada atual · ${season.seasonNumber}`:`Temporada ${season.seasonNumber}`} · {season.playerCount} jogador{season.playerCount===1?'':'es'}</option>)}</select></div><span className={selectedSeason?.active?'is-current':''}>{selectedSeason?.active?'Em andamento':'Histórico permanente'} · {seasonPeriod}</span></section>
+
+    {isAdmin&&<section className="leaderboard-season-admin" aria-labelledby="leaderboard-season-admin-title"><div><span className="leaderboard-season-admin-icon"><Archive size={17} aria-hidden="true"/></span><div><h2 id="leaderboard-season-admin-title">Gerenciar temporadas</h2><p>Ao iniciar uma nova temporada, o Top 100 atual fica arquivado e consultável no histórico acima.</p></div></div><button className="secondary-btn" type="button" disabled={seasonActionBusy} onClick={()=>void startNextSeason()}>{seasonActionBusy?'Arquivando…':'Encerrar temporada e iniciar próxima'}</button></section>}
+    {seasonMessage&&<p className="leaderboard-season-message" role="status">{seasonMessage}</p>}
 
     {error && <div className="leaderboard-error" role="alert"><span>{error}</span><button className="secondary-btn" type="button" onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Tentar novamente</button></div>}
     {loading && <p className="leaderboard-state" role="status">Carregando os melhores combos…</p>}

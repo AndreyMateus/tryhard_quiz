@@ -7,11 +7,12 @@ import AdminQuizCoverSettings from './AdminQuizCoverSettings';
 import KnowledgeMap from './KnowledgeMap';
 import ProgressionTree from './ProgressionTree';
 import AdminMonitoring from './AdminMonitoring';
+import AdminQuizApprovals from './AdminQuizApprovals';
 
 type AdminUser = { id: string; name: string; email: string; role: string; experience: number; level: number; equippedBorder: string; equippedFont: string; quizzes: number; favorites: number; attempts: number; createdAt: string };
 type AdminPlayerProfile = { id: string; name: string; email: string; level: number; experience: number; avatarDataUrl: string | null; publicCoverDataUrl: string | null; publicBio: string; instagramUrl: string; youtubeUrl: string; twitchUrl: string; equippedBorder: string; equippedFont: string };
 type AdminAttempt = { id: string; quizId: string; quizTitle: string; userId: string | null; userName: string | null; userEmail: string | null; score: number; correctCount: number; totalQuestions: number; timeSpentSeconds: number; startedAt: string; finishedAt: string | null };
-type AdminQuiz = { id: string; title: string; category: string; difficulty: string; authorId: string | null; authorName: string | null; published: boolean; questionCount: number; createdAt: string };
+type AdminQuiz = { id: string; title: string; category: string; difficulty: string; authorId: string | null; authorName: string | null; published: boolean; approvalStatus: 'APPROVED'|'PENDING'|'REJECTED'; questionCount: number; createdAt: string };
 type QuizDetail = { id: string; title: string; description: string; category: string; difficulty: string; time: number; questions: { id: string; text: string; explanation: string; options: { id: string; text: string; correct: boolean }[] }[] };
 type FavoriteRecord = { userId: string; userName: string; userEmail: string; quizId: string; quizTitle: string; createdAt: string };
 type ReelSessionRecord = { id: string; userId: string; userName: string; userEmail: string; status: string; categories: string; totalQuestions: number; correctCount: number; incorrectCount: number; bestCombo: number; totalExperience: number; startedAt: string; finishedAt: string | null };
@@ -48,6 +49,8 @@ type AdminData = {
   reelSessionRecords: ReelSessionRecord[];
 };
 type AdminSection = 'users' | 'favorites' | 'quizzes' | 'attempts' | 'reels' | 'audit';
+type AuditFilter = 'ALL' | 'ADMIN' | 'USER' | 'SYSTEM';
+const auditFilters: {id:AuditFilter;label:string}[] = [{id:'ALL',label:'Todos'},{id:'ADMIN',label:'Administradores'},{id:'USER',label:'Jogadores'},{id:'SYSTEM',label:'Sistema'}];
 type AdminPage<T> = { items: T[]; page: number; size: number; totalElements: number; totalPages: number };
 const PAGE_SIZE = 25;
 type AttemptDetail = { attempt: AdminAttempt; answers: { id: string; questionId: string; selectedOptionId: string | null; question: string; selectedAnswer: string | null; correctAnswer: string; correct: boolean; timeTakenSeconds: number; explanation: string }[] };
@@ -58,6 +61,7 @@ const actionLabel: Record<string, string> = {
   ACCOUNT_CREATED: 'Conta criada', AUTH_LOGIN: 'Login', PROFILE_UPDATED: 'Perfil atualizado', PASSWORD_CHANGED: 'Senha trocada',
   REWARD_EQUIPPED: 'Recompensa equipada', FAVORITE_ADDED: 'Favorito adicionado', FAVORITE_REMOVED: 'Favorito removido',
   QUIZ_CREATED: 'Quiz criado', QUIZ_UPDATED: 'Quiz atualizado', QUIZ_DELETED: 'Quiz removido',
+  QUIZ_SUBMITTED_FOR_APPROVAL: 'Quiz enviado para aprovação', QUIZ_APPROVED: 'Quiz aprovado', QUIZ_REJECTED: 'Quiz recusado', QUIZ_APPROVAL_SETTING_CHANGED: 'Regra de aprovação alterada',
   ADMIN_QUIZ_CREATED: 'Quiz administrativo criado', ADMIN_QUIZ_UPDATED: 'Quiz administrativo atualizado', ADMIN_QUIZ_DELETED: 'Quiz administrativo removido',
   QUIZ_ATTEMPT_STARTED: 'Tentativa iniciada', QUIZ_ATTEMPT_COMPLETED: 'Tentativa concluída',
   QUIZ_ANSWER_CORRECT: 'Quiz: Resposta correta', QUIZ_ANSWER_INCORRECT: 'Quiz: Resposta incorreta',
@@ -84,6 +88,8 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
   const [reelDetail, setReelDetail] = useState<ReelDetail | null>(null);
   const [reelDetailLoading, setReelDetailLoading] = useState('');
   const [pages, setPages] = useState<Partial<Record<AdminSection, number>>>({});
+  const [auditFilter,setAuditFilter]=useState<AuditFilter>('ALL');
+  const [auditTotal,setAuditTotal]=useState<number|null>(null);
   const [loadingPage, setLoadingPage] = useState<AdminSection | null>(null);
   const [playerProfile, setPlayerProfile] = useState<AdminPlayerProfile | null>(null);
   const [playerLoading, setPlayerLoading] = useState('');
@@ -100,15 +106,16 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
   useEffect(() => {
     apiFetch('/api/admin/dashboard').then(async response => {
       if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível carregar os dados administrativos.'));
-      setData(await response.json() as AdminData);
+      const result=await response.json() as AdminData;
+      setData(result);setAuditTotal(result.auditEvents);
     }).catch(reason => setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os dados administrativos.'));
   }, []);
 
-  const changePage = async (section: AdminSection, requestedPage: number) => {
+  const changePage = async (section: AdminSection, requestedPage: number, filter: AuditFilter = auditFilter) => {
     setLoadingPage(section);
     setError('');
     try {
-      const response = await apiFetch(`/api/admin/records/${section}?page=${requestedPage}&size=${PAGE_SIZE}`);
+      const response = await apiFetch(`/api/admin/records/${section}?page=${requestedPage}&size=${PAGE_SIZE}${section==='audit'?'&filter='+filter:''}`);
       if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível carregar esta página de dados.'));
       const result = await response.json() as AdminPage<AdminUser | AdminAttempt | AdminQuiz | FavoriteRecord | ReelSessionRecord | AuditEntry>;
       setData(current => {
@@ -123,9 +130,14 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
         }
       });
       setPages(current => ({ ...current, [section]: result.page }));
+      if(section==='audit')setAuditTotal(result.totalElements);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível carregar esta página de dados.');
     } finally { setLoadingPage(null); }
+  };
+
+  const selectAuditFilter=(filter:AuditFilter)=>{
+    setAuditFilter(filter);setPages(current=>({...current,audit:0}));void changePage('audit',0,filter);
   };
 
   const pagination = (section: AdminSection, total: number) => {
@@ -276,6 +288,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
     </section>
 
     <AdminQuizCoverSettings onChanged={onDefaultCoverChanged} />
+    <AdminQuizApprovals />
 
     <section className="admin-overview grid grid-cols-2 gap-3 xl:grid-cols-5" aria-label="Indicadores gerais">
       <article><span aria-hidden="true"><Users size={20} /></span><div><strong>{data.users}</strong><small>contas · {data.admins} admins</small></div></article>
@@ -402,7 +415,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
     <section className="admin-data-section" id="admin-quizzes" aria-labelledby="admin-quizzes-heading">
       <div className="admin-section-heading"><div><span className="eyebrow">CATÁLOGO E AUTORIA</span><h2 id="admin-quizzes-heading">Todos os quizzes <span className="table-count">{data.quizzes}</span></h2></div></div>
       <div className="table-scroll"><table><caption className="visually-hidden">Quizzes publicados e arquivados</caption><thead><tr><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Dificuldade</th><th scope="col">Autor</th><th scope="col">Perguntas</th><th scope="col">Estado</th><th scope="col">Criação</th><th scope="col">Conteúdo</th></tr></thead><tbody>
-        {data.quizRecords.map(quiz => <Fragment key={quiz.id}><tr><th scope="row">{quiz.title}</th><td>{quiz.category}</td><td>{quiz.difficulty}</td><td>{quiz.authorName ?? 'Quiz de catálogo'}</td><td>{quiz.questionCount}</td><td><span className={'role-pill ' + (quiz.published ? '' : 'archived')}>{quiz.published ? 'Publicado' : 'Arquivado'}</span></td><td>{formatDate(quiz.createdAt)}</td><td><button className="table-action" type="button" aria-expanded={quizDetail?.id === quiz.id} onClick={() => void toggleQuizDetail(quiz.id)}>{quizDetailLoading === quiz.id ? 'Abrindo…' : quizDetail?.id === quiz.id ? 'Fechar' : 'Perguntas'}</button></td></tr>
+        {data.quizRecords.map(quiz => <Fragment key={quiz.id}><tr><th scope="row">{quiz.title}</th><td>{quiz.category}</td><td>{quiz.difficulty}</td><td>{quiz.authorName ?? 'Quiz de catálogo'}</td><td>{quiz.questionCount}</td><td><span className={'role-pill ' + (quiz.approvalStatus==='PENDING'?'pending':quiz.approvalStatus==='REJECTED'?'archived':quiz.published?'':'archived')}>{quiz.approvalStatus==='PENDING'?'Aguardando aprovação':quiz.approvalStatus==='REJECTED'?'Recusado':quiz.published?'Publicado':'Arquivado'}</span></td><td>{formatDate(quiz.createdAt)}</td><td><button className="table-action" type="button" aria-expanded={quizDetail?.id === quiz.id} onClick={() => void toggleQuizDetail(quiz.id)}>{quizDetailLoading === quiz.id ? 'Abrindo…' : quizDetail?.id === quiz.id ? 'Fechar' : 'Perguntas'}</button></td></tr>
           {quizDetail?.id === quiz.id && <tr><td colSpan={8}><section className="answer-detail" aria-label={'Conteúdo do quiz ' + quiz.title}><h3>{quizDetail.title}</h3><p>{quizDetail.description}</p><ol>{quizDetail.questions.map((question, index) => <li key={question.id}><strong>{index + 1}. {question.text}</strong><ul>{question.options.map(option => <li key={option.id}>{option.text}{option.correct ? ' · Resposta correta' : ''}</li>)}</ul>{question.explanation && <small>{question.explanation}</small>}</li>)}</ol></section></td></tr>}</Fragment>)}
       </tbody></table></div>
       {pagination('quizzes', data.quizzes)}
@@ -429,14 +442,20 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
     </section>
 
     <section className="admin-data-section" id="admin-audit" aria-labelledby="admin-audit-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">RASTREABILIDADE</span><h2 id="admin-audit-heading">Log de auditoria <span className="table-count">{data.auditEvents}</span></h2></div></div>
-      <div className="table-scroll"><table><caption className="visually-hidden">Registro de ações de todas as contas</caption><thead><tr><th scope="col">Data</th><th scope="col">Ator</th><th scope="col">Cargo</th><th scope="col">Ação</th><th scope="col">Recurso</th><th scope="col">Detalhes</th></tr></thead><tbody>
-        {data.auditEventsAll.map(event => {
-          const actor = event.actorName ? event.actorName + (event.actorEmail ? ' · ' + event.actorEmail : '') : event.actorId ? `Conta ${event.actorId.slice(0, 8)}` : 'Sistema';
-          return <tr key={event.id}><td>{formatDate(event.createdAt)}</td><td>{actor}</td><td><span className={'role-pill ' + (event.actorRole === 'ADMIN' ? 'admin' : '')}>{event.actorRole}</span></td><td><span className={getActionClass(event.action)}>{actionLabel[event.action] ?? event.action}</span></td><td>{event.resourceType}{event.resourceId ? ' · ' + event.resourceId : ''}</td><td>{event.details || '—'}</td></tr>;
-        })}
-      </tbody></table></div>
-      {pagination('audit', data.auditEvents)}
+      <div className="admin-section-heading"><div><span className="eyebrow">RASTREABILIDADE</span><h2 id="admin-audit-heading">Log de auditoria <span className="table-count">{auditTotal??data.auditEvents}</span></h2></div></div>
+      <div className="audit-tabs" role="tablist" aria-label="Filtrar eventos de auditoria">
+        {auditFilters.map((tab,index)=><button key={tab.id} id={`audit-tab-${tab.id.toLowerCase()}`} type="button" role="tab" aria-selected={auditFilter===tab.id} aria-controls="admin-audit-table-panel" tabIndex={auditFilter===tab.id?0:-1} className={auditFilter===tab.id?'active':''} disabled={loadingPage==='audit'} onClick={()=>selectAuditFilter(tab.id)} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const nextIndex=event.key==='Home'?0:event.key==='End'?auditFilters.length-1:(index+(event.key==='ArrowRight'?1:-1)+auditFilters.length)%auditFilters.length;const next=auditFilters[nextIndex];event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#audit-tab-${next.id.toLowerCase()}`)?.focus();selectAuditFilter(next.id);}}>{tab.label}</button>)}
+      </div>
+      <div id="admin-audit-table-panel" role="tabpanel" aria-labelledby={`audit-tab-${auditFilter.toLowerCase()}`} tabIndex={0}>
+        <div className="table-scroll"><table><caption className="visually-hidden">Registro de ações de todas as contas</caption><thead><tr><th scope="col">Data</th><th scope="col">Ator</th><th scope="col">Cargo</th><th scope="col">Ação</th><th scope="col">Recurso</th><th scope="col">Detalhes</th></tr></thead><tbody>
+          {data.auditEventsAll.map(event => {
+            const actor = event.actorName ? event.actorName + (event.actorEmail ? ' · ' + event.actorEmail : '') : event.actorId ? `Conta ${event.actorId.slice(0, 8)}` : 'Sistema';
+            return <tr key={event.id}><td>{formatDate(event.createdAt)}</td><td>{actor}</td><td><span className={'role-pill ' + (event.actorRole === 'ADMIN' ? 'admin' : '')}>{event.actorRole}</span></td><td><span className={getActionClass(event.action)}>{actionLabel[event.action] ?? event.action}</span></td><td>{event.resourceType}{event.resourceId ? ' · ' + event.resourceId : ''}</td><td>{event.details || '—'}</td></tr>;
+          })}
+          {!data.auditEventsAll.length&&<tr><td colSpan={6}><p className="audit-empty-state">Nenhum evento nesta categoria ainda.</p></td></tr>}
+        </tbody></table></div>
+      </div>
+      {pagination('audit', auditTotal??data.auditEvents)}
     </section>
   </main>;
 }

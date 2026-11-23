@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="990" viewBox="0 0 1480 990" role="img" aria-labelledby="title desc">
+  <title id="title">Modelo relacional MySQL do Quizly</title>
+  <desc id="desc">Diagrama em domínios mostrando usuários, quizzes, turmas, atividades, temporadas, salas, notificações e moderação com suas tabelas de relacionamento.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#090e18"/></linearGradient>
+    <linearGradient id="head" x2="1" y2="0"><stop stop-color="#163b4c"/><stop offset="1" stop-color="#192b48"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#63d7bd"/></marker>
+    <style>
+      text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#e7edf6}.title{font-size:30px;font-weight:700}.sub{font-size:15px;fill:#9fb0c6}.group{fill:#101a29;stroke:#29465a;stroke-width:1.5}.gtitle{font-size:17px;font-weight:700;fill:#6de1c2}.table{fill:#152338;stroke:#263d58;stroke-width:1}.name{font-size:15px;font-weight:700}.detail{font-size:12px;fill:#a9bad0}.link{fill:none;stroke:#63d7bd;stroke-width:2;opacity:.75;marker-end:url(#arrow)}.hint{font-size:12px;fill:#9fb0c6}
+    </style>
+  </defs>
+  <rect width="1480" height="990" rx="24" fill="url(#bg)"/>
+  <text x="48" y="58" class="title">Quizly · Modelo relacional MySQL</text>
+  <text x="48" y="86" class="sub">Domínios, tabelas e principais vínculos por chave estrangeira</text>
+  <g transform="translate(48 124)">
+    <rect class="group" width="290" height="478" rx="16"/><text x="20" y="32" class="gtitle">CONTAS E PERFIL</text>
+    <g transform="translate(18 54)"><rect class="table" width="254" height="56" rx="9"/><text x="14" y="23" class="name">users</text><text x="14" y="42" class="detail">contas · papéis · XP · perfil público</text></g>
+    <g transform="translate(18 126)"><rect class="table" width="254" height="56" rx="9"/><text x="14" y="23" class="name">user_favorites</text><text x="14" y="42" class="detail">N:N usuário ↔ quiz</text></g>
+    <g transform="translate(18 198)"><rect class="table" width="254" height="56" rx="9"/><text x="14" y="23" class="name">audit_logs</text><text x="14" y="42" class="detail">eventos e ator opcional</text></g>
+    <g transform="translate(18 270)"><rect class="table" width="254" height="56" rx="9"/><text x="14" y="23" class="name">experience_events</text><text x="14" y="42" class="detail">XP · usuário ↔ sessão Reel</text></g>
+    <g transform="translate(18 342)"><rect class="table" width="254" height="56" rx="9"/><text x="14" y="23" class="name">review_answers</text><text x="14" y="42" class="detail">respostas para revisão</text></g>
+    <g transform="translate(18 414)"><rect class="table" width="254" height="46" rx="9"/><text x="14" y="29" class="name">app_metadata</text></g>
+  </g>
+  <g transform="translate(378 124)">
+    <rect class="group" width="300" height="478" rx="16"/><text x="20" y="32" class="gtitle">QUIZZES E AVALIAÇÕES</text>
+    <g transform="translate(18 54)"><rect class="table" width="264" height="56" rx="9"/><text x="14" y="23" class="name">quizzes</text><text x="14" y="42" class="detail">autor → users</text></g>
+    <g transform="translate(18 126)"><rect class="table" width="264" height="56" rx="9"/><text x="14" y="23" class="name">questions</text><text x="14" y="42" class="detail">quiz → quizzes · cascata</text></g>
+    <g transform="translate(18 198)"><rect class="table" width="264" height="56" rx="9"/><text x="14" y="23" class="name">options</text><text x="14" y="42" class="detail">questão → questions · cascata</text></g>
+    <g transform="translate(18 270)"><rect class="table" width="264" height="56" rx="9"/><text x="14" y="23" class="name">quiz_attempts</text><text x="14" y="42" class="detail">quiz · aluno · turma opcionais</text></g>
+    <g transform="translate(18 342)"><rect class="table" width="264" height="56" rx="9"/><text x="14" y="23" class="name">attempt_answers</text><text x="14" y="42" class="detail">tentativa → quiz_attempts</text></g>
+    <g transform="translate(18 414)"><rect class="table" width="264" height="46" rx="9"/><text x="14" y="29" class="name">daily_challenge_assignments · completions</text></g>
+  </g>
+  <g transform="translate(718 124)">
+    <rect class="group" width="320" height="478" rx="16"/><text x="20" y="32" class="gtitle">EDUCAÇÃO E PROGRESSO</text>
+    <g transform="translate(18 54)"><rect class="table" width="284" height="56" rx="9"/><text x="14" y="23" class="name">learning_classes</text><text x="14" y="42" class="detail">professor → users · código único</text></g>
+    <g transform="translate(18 126)"><rect class="table" width="284" height="56" rx="9"/><text x="14" y="23" class="name">class_members</text><text x="14" y="42" class="detail">N:N turma ↔ aluno</text></g>
+    <g transform="translate(18 198)"><rect class="table" width="284" height="56" rx="9"/><text x="14" y="23" class="name">class_quizzes</text><text x="14" y="42" class="detail">N:N turma ↔ quiz</text></g>
+    <g transform="translate(18 270)"><rect class="table" width="284" height="56" rx="9"/><text x="14" y="23" class="name">diagnostic_sessions</text><text x="14" y="42" class="detail">sessão diagnóstica → usuário</text></g>
+    <g transform="translate(18 342)"><rect class="table" width="284" height="56" rx="9"/><text x="14" y="23" class="name">diagnostic_session_questions</text><text x="14" y="42" class="detail">questões selecionadas por sessão</text></g>
+    <g transform="translate(18 414)"><rect class="table" width="284" height="46" rx="9"/><text x="14" y="29" class="name">diagnostic_answers</text></g>
+  </g>
+  <g transform="translate(1078 124)">
+    <rect class="group" width="354" height="478" rx="16"/><text x="20" y="32" class="gtitle">JOGO E COMUNIDADE</text>
+    <g transform="translate(18 54)"><rect class="table" width="318" height="56" rx="9"/><text x="14" y="23" class="name">reel_sessions · reel_answers</text><text x="14" y="42" class="detail">jogador · categorias · respostas</text></g>
+    <g transform="translate(18 126)"><rect class="table" width="318" height="56" rx="9"/><text x="14" y="23" class="name">leaderboard_seasons</text><text x="14" y="42" class="detail">histórico permanente de temporadas</text></g>
+    <g transform="translate(18 198)"><rect class="table" width="318" height="56" rx="9"/><text x="14" y="23" class="name">leaderboard_season_players</text><text x="14" y="42" class="detail">snapshot preservado da colocação</text></g>
+    <g transform="translate(18 270)"><rect class="table" width="318" height="56" rx="9"/><text x="14" y="23" class="name">group_rooms · group_room_players</text><text x="14" y="42" class="detail">sala · anfitrião · participantes</text></g>
+    <g transform="translate(18 342)"><rect class="table" width="318" height="56" rx="9"/><text x="14" y="23" class="name">group_room_questions · switch_requests</text><text x="14" y="42" class="detail">turnos · respostas · troca de lugar</text></g>
+    <g transform="translate(18 414)"><rect class="table" width="318" height="46" rx="9"/><text x="14" y="29" class="name">room_events · room_messages · fórum</text></g>
+  </g>
+  <path class="link" d="M320 190H365"/><path class="link" d="M660 250H705"/><path class="link" d="M660 395H705"/><path class="link" d="M1020 394H1065"/>
+  <g transform="translate(48 640)">
+    <rect class="group" width="1384" height="264" rx="16"/><text x="24" y="38" class="gtitle">SUPORTE E OUTROS VÍNCULOS</text>
+    <g transform="translate(24 62)"><rect class="table" width="318" height="72" rx="10"/><text x="16" y="28" class="name">system_notifications</text><text x="16" y="50" class="detail">comunicados com criador opcional</text></g>
+    <g transform="translate(368 62)"><rect class="table" width="318" height="72" rx="10"/><text x="16" y="28" class="name">user_notification_reads</text><text x="16" y="50" class="detail">N:N usuário ↔ comunicado</text></g>
+    <g transform="translate(712 62)"><rect class="table" width="318" height="72" rx="10"/><text x="16" y="28" class="name">reel_session_categories</text><text x="16" y="50" class="detail">N:N sessão Reel ↔ categoria</text></g>
+    <g transform="translate(1056 62)"><rect class="table" width="300" height="72" rx="10"/><text x="16" y="28" class="name">schema_migrations</text><text x="16" y="50" class="detail">versão do schema</text></g>
+    <text x="24" y="180" class="hint">As linhas superiores indicam o encadeamento principal entre domínios. Chaves, regras de exclusão, relações N:N e referências sem FK estão detalhadas no mapa textual do README.</text>
+    <text x="24" y="212" class="hint">35 tabelas · InnoDB · FKs explícitas e índices de consulta</text>
+  </g>
+</svg>

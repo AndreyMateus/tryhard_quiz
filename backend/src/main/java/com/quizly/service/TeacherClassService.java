@@ -48,7 +48,7 @@ public class TeacherClassService {
         List<String> ids=jdbc.query("SELECT id FROM learning_classes WHERE access_code=?",(rs,n)->rs.getString(1),code);
         if(ids.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Código de turma não encontrado");
         String classId=ids.get(0);
-        jdbc.update("INSERT OR IGNORE INTO class_members(class_id,user_id) VALUES(?,?)",classId,userId);
+        jdbc.update("INSERT IGNORE INTO class_members(class_id,user_id) VALUES(?,?)",classId,userId);
         return requireClass(classId,userId);
     }
 
@@ -71,16 +71,16 @@ public class TeacherClassService {
     public Dashboard dashboard(String classId,String userId,boolean admin) {
         Classroom classroom=requireClass(classId,userId,admin);
         if(!classroom.owner()&&!admin) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Somente o professor responsável pode consultar o desempenho da turma");
-        List<StudentProgress> students=jdbc.query("SELECT u.id user_id,u.name,u.avatar_data_url,COUNT(a.id) attempts,COALESCE(ROUND(AVG(100.0*a.correct_count/NULLIF(a.total_questions,0))),0) average_percent FROM class_members m JOIN users u ON u.id=m.user_id LEFT JOIN quiz_attempts a ON a.class_id=m.class_id AND a.user_id=m.user_id AND a.finished_at IS NOT NULL WHERE m.class_id=? AND m.user_id<>(SELECT owner_id FROM learning_classes WHERE id=?) GROUP BY u.id,u.name,u.avatar_data_url ORDER BY average_percent DESC,u.name COLLATE NOCASE",(rs,n)->new StudentProgress(rs.getString("user_id"),rs.getString("name"),rs.getString("avatar_data_url"),rs.getInt("attempts"),rs.getInt("average_percent"),0,0,0,List.of()),classId,classId);
+        List<StudentProgress> students=jdbc.query("SELECT u.id user_id,u.name,u.avatar_data_url,COUNT(a.id) attempts,COALESCE(ROUND(AVG(100.0*a.correct_count/NULLIF(a.total_questions,0))),0) average_percent FROM class_members m JOIN users u ON u.id=m.user_id LEFT JOIN quiz_attempts a ON a.class_id=m.class_id AND a.user_id=m.user_id AND a.finished_at IS NOT NULL WHERE m.class_id=? AND m.user_id<>(SELECT owner_id FROM learning_classes WHERE id=?) GROUP BY u.id,u.name,u.avatar_data_url ORDER BY average_percent DESC,u.name",(rs,n)->new StudentProgress(rs.getString("user_id"),rs.getString("name"),rs.getString("avatar_data_url"),rs.getInt("attempts"),rs.getInt("average_percent"),0,0,0,List.of()),classId,classId);
         List<StudentProgress> withTrend=new ArrayList<>();
         for(StudentProgress student:students) {
             List<Integer> scores=jdbc.query("SELECT ROUND(100.0*a.correct_count/NULLIF(a.total_questions,0)) score FROM quiz_attempts a WHERE a.class_id=? AND a.user_id=? AND a.finished_at IS NOT NULL ORDER BY a.finished_at",(rs,n)->rs.getInt("score"),classId,student.userId());
             int first=scores.isEmpty()?0:scores.get(0),latest=scores.isEmpty()?0:scores.get(scores.size()-1);
             withTrend.add(new StudentProgress(student.userId(),student.name(),student.avatarDataUrl(),student.attempts(),student.averagePercent(),first,latest,scores.isEmpty()?0:latest-first,scores));
         }
-        List<TopicPerformance> topics=jdbc.query("SELECT q.category,COUNT(*) answers,COALESCE(ROUND(100.0*SUM(aa.is_correct)/COUNT(*)),0) accuracy_percent FROM quiz_attempts a JOIN attempt_answers aa ON aa.attempt_id=a.id JOIN quizzes q ON q.id=a.quiz_id WHERE a.class_id=? AND a.finished_at IS NOT NULL GROUP BY q.category ORDER BY accuracy_percent ASC,q.category COLLATE NOCASE",(rs,n)->new TopicPerformance(rs.getString("category"),rs.getInt("answers"),rs.getInt("accuracy_percent")),classId);
+        List<TopicPerformance> topics=jdbc.query("SELECT q.category,COUNT(*) answers,COALESCE(ROUND(100.0*SUM(aa.is_correct)/COUNT(*)),0) accuracy_percent FROM quiz_attempts a JOIN attempt_answers aa ON aa.attempt_id=a.id JOIN quizzes q ON q.id=a.quiz_id WHERE a.class_id=? AND a.finished_at IS NOT NULL GROUP BY q.category ORDER BY accuracy_percent ASC,q.category",(rs,n)->new TopicPerformance(rs.getString("category"),rs.getInt("answers"),rs.getInt("accuracy_percent")),classId);
         List<DifficultQuestion> difficult=jdbc.query("SELECT aa.question_id,aa.question_text,q.title quiz_title,COUNT(*) answers,SUM(CASE WHEN aa.is_correct=0 THEN 1 ELSE 0 END) error_count,COALESCE(ROUND(100.0*SUM(CASE WHEN aa.is_correct=0 THEN 1 ELSE 0 END)/COUNT(*)),0) error_percent FROM quiz_attempts a JOIN attempt_answers aa ON aa.attempt_id=a.id JOIN quizzes q ON q.id=a.quiz_id WHERE a.class_id=? AND a.finished_at IS NOT NULL GROUP BY aa.question_id,aa.question_text,q.title HAVING COUNT(*)>=1 ORDER BY error_percent DESC,answers DESC LIMIT 12",(rs,n)->new DifficultQuestion(rs.getString("question_id"),rs.getString("question_text"),rs.getString("quiz_title"),rs.getInt("answers"),rs.getInt("error_count"),rs.getInt("error_percent")),classId);
-        List<EvolutionPoint> evolution=jdbc.query("SELECT substr(a.finished_at,1,10) day,COUNT(*) attempts,COALESCE(ROUND(AVG(100.0*a.correct_count/NULLIF(a.total_questions,0))),0) average_percent FROM quiz_attempts a WHERE a.class_id=? AND a.finished_at IS NOT NULL GROUP BY substr(a.finished_at,1,10) ORDER BY day",(rs,n)->new EvolutionPoint(rs.getString("day"),rs.getInt("attempts"),rs.getInt("average_percent")),classId);
+        List<EvolutionPoint> evolution=jdbc.query("SELECT DATE(a.finished_at) day,COUNT(*) attempts,COALESCE(ROUND(AVG(100.0*a.correct_count/NULLIF(a.total_questions,0))),0) average_percent FROM quiz_attempts a WHERE a.class_id=? AND a.finished_at IS NOT NULL GROUP BY DATE(a.finished_at) ORDER BY day",(rs,n)->new EvolutionPoint(rs.getString("day"),rs.getInt("attempts"),rs.getInt("average_percent")),classId);
         List<EngagementStudent> engagement=students.stream().map(student->engagementFor(classId,student)).toList();
         int highAttention=(int)engagement.stream().filter(student->"ALTO".equals(student.attentionLevel())).count();
         int attention=(int)engagement.stream().filter(student->!"BAIXO".equals(student.attentionLevel())).count();
@@ -88,15 +88,15 @@ public class TeacherClassService {
     }
 
     private EngagementStudent engagementFor(String classId,StudentProgress student) {
-        String lastActivity=jdbc.query("SELECT stamp FROM (SELECT a.created_at stamp FROM audit_logs a JOIN class_members m ON m.user_id=a.actor_id AND m.class_id=? WHERE a.actor_id=? AND a.action='AUTH_LOGIN' AND julianday(a.created_at)>=julianday(m.joined_at) UNION ALL SELECT started_at stamp FROM quiz_attempts WHERE class_id=? AND user_id=?) ORDER BY datetime(stamp) DESC LIMIT 1",(rs,n)->rs.getString(1),classId,student.userId(),classId,student.userId()).stream().findFirst().orElse(null);
-        Integer membershipDaysValue=jdbc.queryForObject("SELECT COALESCE(CAST(julianday('now')-julianday(joined_at) AS INTEGER),0) FROM class_members WHERE class_id=? AND user_id=?",Integer.class,classId,student.userId());
+        String lastActivity=jdbc.query("SELECT stamp FROM (SELECT a.created_at stamp FROM audit_logs a JOIN class_members m ON m.user_id=a.actor_id AND m.class_id=? WHERE a.actor_id=? AND a.action='AUTH_LOGIN' AND a.created_at>=m.joined_at UNION ALL SELECT started_at stamp FROM quiz_attempts WHERE class_id=? AND user_id=?) activity ORDER BY stamp DESC LIMIT 1",(rs,n)->rs.getString(1),classId,student.userId(),classId,student.userId()).stream().findFirst().orElse(null);
+        Integer membershipDaysValue=jdbc.queryForObject("SELECT COALESCE(DATEDIFF(UTC_TIMESTAMP(),joined_at),0) FROM class_members WHERE class_id=? AND user_id=?",Integer.class,classId,student.userId());
         int membershipDays=membershipDaysValue==null?0:membershipDaysValue;
-        int daysSince=lastActivity==null?membershipDays:jdbc.queryForObject("SELECT COALESCE(CAST(julianday('now')-julianday(?) AS INTEGER),9999)",Integer.class,lastActivity);
+        int daysSince=lastActivity==null?membershipDays:jdbc.queryForObject("SELECT COALESCE(TIMESTAMPDIFF(DAY,?,UTC_TIMESTAMP()),9999)",Integer.class,lastActivity);
         int recentDays=activeDays(classId,student.userId(),0,7);
         int previousDays=activeDays(classId,student.userId(),7,14);
         int recentQuizzes=quizCount(classId,student.userId(),0,7);
         int previousQuizzes=quizCount(classId,student.userId(),7,14);
-        Integer abandoned=jdbc.queryForObject("SELECT COUNT(*) FROM quiz_attempts WHERE class_id=? AND user_id=? AND finished_at IS NULL AND julianday('now')-julianday(started_at)>1",Integer.class,classId,student.userId());
+        Integer abandoned=jdbc.queryForObject("SELECT COUNT(*) FROM quiz_attempts WHERE class_id=? AND user_id=? AND finished_at IS NULL AND started_at<UTC_TIMESTAMP()-INTERVAL 1 DAY",Integer.class,classId,student.userId());
         int abandonedCount=abandoned==null?0:abandoned;
         List<String> signals=new ArrayList<>();
         if(daysSince>=7) signals.add(lastActivity==null?"Ainda não há acesso ou atividade registrado para este aluno.":"Sem acesso ou atividade observada nos últimos 7 dias.");
@@ -118,12 +118,12 @@ public class TeacherClassService {
     }
 
     private int activeDays(String classId,String userId,int fromDays,int toDays) {
-        Integer result=jdbc.queryForObject("SELECT COUNT(DISTINCT day) FROM (SELECT date(a.created_at) day FROM audit_logs a WHERE a.actor_id=? AND a.action='AUTH_LOGIN' AND julianday(a.created_at)>=(SELECT julianday(joined_at) FROM class_members WHERE class_id=? AND user_id=?) AND julianday('now')-julianday(a.created_at)>=? AND julianday('now')-julianday(a.created_at)<? UNION SELECT date(started_at) day FROM quiz_attempts WHERE class_id=? AND user_id=? AND julianday('now')-julianday(started_at)>=? AND julianday('now')-julianday(started_at)<?)",Integer.class,userId,classId,userId,fromDays,toDays,classId,userId,fromDays,toDays);
+        Integer result=jdbc.queryForObject("SELECT COUNT(DISTINCT day) FROM (SELECT DATE(a.created_at) day FROM audit_logs a WHERE a.actor_id=? AND a.action='AUTH_LOGIN' AND a.created_at>=(SELECT joined_at FROM class_members WHERE class_id=? AND user_id=?) AND a.created_at<=UTC_TIMESTAMP()-INTERVAL ? DAY AND a.created_at>UTC_TIMESTAMP()-INTERVAL ? DAY UNION SELECT DATE(started_at) day FROM quiz_attempts WHERE class_id=? AND user_id=? AND started_at<=UTC_TIMESTAMP()-INTERVAL ? DAY AND started_at>UTC_TIMESTAMP()-INTERVAL ? DAY) activity",Integer.class,userId,classId,userId,fromDays,toDays,classId,userId,fromDays,toDays);
         return result==null?0:result;
     }
 
     private int quizCount(String classId,String userId,int fromDays,int toDays) {
-        Integer result=jdbc.queryForObject("SELECT COUNT(*) FROM quiz_attempts WHERE class_id=? AND user_id=? AND finished_at IS NOT NULL AND julianday('now')-julianday(finished_at)>=? AND julianday('now')-julianday(finished_at)<?",Integer.class,classId,userId,fromDays,toDays);
+        Integer result=jdbc.queryForObject("SELECT COUNT(*) FROM quiz_attempts WHERE class_id=? AND user_id=? AND finished_at IS NOT NULL AND finished_at<=UTC_TIMESTAMP()-INTERVAL ? DAY AND finished_at>UTC_TIMESTAMP()-INTERVAL ? DAY",Integer.class,classId,userId,fromDays,toDays);
         return result==null?0:result;
     }
 
@@ -132,7 +132,7 @@ public class TeacherClassService {
         if(!classroom.owner()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Somente o professor responsável pode vincular quizzes");
         Integer available=jdbc.queryForObject("SELECT COUNT(*) FROM quizzes WHERE id=? AND published=1",Integer.class,quizId);
         if(available==null||available==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Quiz publicado não encontrado");
-        jdbc.update("INSERT OR IGNORE INTO class_quizzes(class_id,quiz_id) VALUES(?,?)",classId,quizId);
+        jdbc.update("INSERT IGNORE INTO class_quizzes(class_id,quiz_id) VALUES(?,?)",classId,quizId);
     }
 
     public void removeQuiz(String classId,String quizId,String userId) {

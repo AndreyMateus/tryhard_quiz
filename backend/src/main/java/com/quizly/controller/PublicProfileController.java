@@ -78,16 +78,16 @@ public class PublicProfileController {
             UNION ALL
             SELECT q.category subject,ra.is_correct correct FROM reel_answers ra JOIN reel_sessions s ON s.id=ra.session_id JOIN quizzes q ON q.id=ra.quiz_id WHERE s.user_id=?
             """;
-        return jdbc.query("SELECT subject,COUNT(*) answered,SUM(correct) correct FROM ("+answers+") performance GROUP BY subject ORDER BY SUM(correct)*1.0/COUNT(*) DESC,COUNT(*) DESC,subject COLLATE NOCASE ASC",
+        return jdbc.query("SELECT subject,COUNT(*) answered,SUM(correct) correct FROM ("+answers+") performance GROUP BY subject ORDER BY SUM(correct)*1.0/COUNT(*) DESC,COUNT(*) DESC,subject ASC",
             (rs,n)->{long answered=rs.getLong("answered"),correct=rs.getLong("correct");int percent=(int)Math.round(correct*100.0/answered);return new MasteredSubject(rs.getString("subject"),answered,correct,percent,answered>=5&&percent>=80);},userId,userId);
     }
 
     private List<LearningEvolution> learningEvolution(String userId) {
         String activity="""
-            SELECT substr(finished_at,1,10) day,total_questions answers,correct_count correct FROM quiz_attempts
+            SELECT DATE(finished_at) day,total_questions answers,correct_count correct FROM quiz_attempts
             WHERE user_id=? AND finished_at IS NOT NULL AND total_questions>0
             UNION ALL
-            SELECT substr(finished_at,1,10) day,total_questions answers,correct_count correct FROM reel_sessions
+            SELECT DATE(finished_at) day,total_questions answers,correct_count correct FROM reel_sessions
             WHERE user_id=? AND status='FINISHED' AND finished_at IS NOT NULL AND total_questions>0
             """;
         List<DailyLearning> days=jdbc.query("SELECT day,SUM(answers) answers,SUM(correct) correct FROM ("+activity+") events WHERE day IS NOT NULL GROUP BY day ORDER BY day ASC",

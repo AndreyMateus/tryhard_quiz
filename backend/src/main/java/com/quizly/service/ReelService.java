@@ -52,7 +52,7 @@ public class ReelService {
         Set<String> available=new HashSet<>(jdbc.queryForList("SELECT DISTINCT category FROM quizzes WHERE published=1",String.class));
         if(survival||boss) {
             categories.clear();
-            categories.addAll(jdbc.queryForList("SELECT DISTINCT category FROM quizzes WHERE published=1 ORDER BY category COLLATE NOCASE",String.class));
+            categories.addAll(jdbc.queryForList("SELECT DISTINCT category FROM quizzes WHERE published=1 ORDER BY category",String.class));
         } else {
             if(categories.size()>10) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Escolha até 10 categorias para o modo Reel");
             if(!available.containsAll(categories)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Uma ou mais categorias não estão disponíveis");

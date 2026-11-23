@@ -3,6 +3,8 @@ package com.quizly.config;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -13,13 +15,25 @@ import java.util.UUID;
 public class DatabaseInitializer implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwords;
+    private final LegacySqliteImporter legacyImporter;
 
-    public DatabaseInitializer(JdbcTemplate jdbc, PasswordEncoder passwords) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public DatabaseInitializer(JdbcTemplate jdbc, PasswordEncoder passwords,LegacySqliteImporter legacyImporter) {
         this.jdbc = jdbc;
         this.passwords = passwords;
+        this.legacyImporter=legacyImporter;
     }
 
+    public DatabaseInitializer(JdbcTemplate jdbc,PasswordEncoder passwords) { this(jdbc,passwords,new LegacySqliteImporter(jdbc)); }
+
     @Override public void run(ApplicationArguments args) {
+        if (isMySql()) {
+            initializeMySqlSchema();
+            legacyImporter.importIfNeeded();
+            seedAdmin();
+            seedQuizzesOnce();
+            return;
+        }
         jdbc.execute("PRAGMA foreign_keys=ON");
         jdbc.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, description TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
         Integer schemaVersion=jdbc.queryForObject("SELECT COALESCE(MAX(version),0) FROM schema_migrations",Integer.class);
@@ -138,8 +152,46 @@ public class DatabaseInitializer implements ApplicationRunner {
             jdbc.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_content_reports_open_reporter_target ON content_reports(reporter_id,target_type,target_id) WHERE status='OPEN' AND reporter_id IS NOT NULL");
             jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(16,?)","Fórum público por perfil e denúncias de postagens");
         }
+        if(schemaVersion<17) {
+            ensureColumn("quizzes","approval_status","approval_status TEXT NOT NULL DEFAULT 'APPROVED' CHECK(approval_status IN ('APPROVED','PENDING','REJECTED'))");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_quizzes_approval_created ON quizzes(approval_status,created_at DESC)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(17,?)","Aprovação administrativa opcional de quizzes criados por jogadores");
+        }
+        if(schemaVersion<18) {
+            ensureColumn("group_rooms","competition_type","competition_type TEXT NOT NULL DEFAULT 'COOP' CHECK(competition_type IN ('COOP','DUEL','TEAMS'))");
+            ensureColumn("group_room_players","team_no","team_no INTEGER NOT NULL DEFAULT 1 CHECK(team_no IN (1,2))");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_players_team_order ON group_room_players(room_id,team_no,order_index)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(18,?)","Duelos entre jogadores e partidas entre equipes em salas de aprendizagem");
+        }
+        if(schemaVersion<19) {
+            ensureColumn("group_room_players","guardian_active","guardian_active INTEGER NOT NULL DEFAULT 0");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_events (id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, player_name TEXT NOT NULL, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_events_created ON group_room_events(room_id,created_at,id)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(19,?)","Uso manual do Anjo da Guarda e avisos para todos os jogadores da sala");
+        }
+        if(schemaVersion<20) {
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_messages (id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, author_name TEXT NOT NULL, content TEXT NOT NULL CHECK(length(content) BETWEEN 1 AND 500), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_messages_created ON group_room_messages(room_id,created_at,id)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(20,?)","Chat de texto persistente nas salas de aprendizagem");
+        }
         seedAdmin();
         seedQuizzesOnce();
+    }
+
+    private boolean isMySql() {
+        try {
+            if(jdbc.getDataSource()==null)return false;
+            try(java.sql.Connection connection=jdbc.getDataSource().getConnection()) { return connection.getMetaData().getDatabaseProductName().toLowerCase(java.util.Locale.ROOT).contains("mysql"); }
+        }
+        catch (java.sql.SQLException exception) { throw new IllegalStateException("Não foi possível identificar o banco de dados MySQL.",exception); }
+    }
+
+    private void initializeMySqlSchema() {
+        if (jdbc.getDataSource()==null) throw new IllegalStateException("DataSource do MySQL não está configurado.");
+        new ResourceDatabasePopulator(new ClassPathResource("schema-mysql.sql")).execute(jdbc.getDataSource());
+        Integer activeColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_players' AND COLUMN_NAME='guardian_active'",Integer.class);
+        if(activeColumn==null||activeColumn==0) jdbc.execute("ALTER TABLE group_room_players ADD COLUMN guardian_active TINYINT NOT NULL DEFAULT 0 AFTER guardian_used");
+        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(21,?)","Schema MySQL atual do Quizly com entidades e relacionamentos da plataforma");
     }
 
     /** Initial numbered migration. Existing databases are upgraded safely because every create is idempotent. */
@@ -155,7 +207,7 @@ public class DatabaseInitializer implements ApplicationRunner {
         jdbc.execute("CREATE TABLE IF NOT EXISTS options (id TEXT PRIMARY KEY, question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE, text TEXT NOT NULL, is_correct INTEGER NOT NULL, order_index INTEGER NOT NULL)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS quiz_attempts (id TEXT PRIMARY KEY, quiz_id TEXT NOT NULL REFERENCES quizzes(id), quiz_title TEXT NOT NULL, user_id TEXT REFERENCES users(id), started_at TEXT NOT NULL, finished_at TEXT, total_score INTEGER NOT NULL DEFAULT 0, correct_count INTEGER NOT NULL DEFAULT 0, total_questions INTEGER NOT NULL, time_spent_seconds INTEGER NOT NULL DEFAULT 0)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS attempt_answers (id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES quiz_attempts(id) ON DELETE CASCADE, question_id TEXT NOT NULL, selected_option_id TEXT, question_text TEXT NOT NULL, selected_answer TEXT, correct_answer TEXT NOT NULL, explanation TEXT NOT NULL, is_correct INTEGER NOT NULL, points_awarded INTEGER NOT NULL, time_taken_seconds INTEGER NOT NULL)");
-        jdbc.execute("CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS app_metadata (`key` TEXT PRIMARY KEY, `value` TEXT NOT NULL)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS user_favorites (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,quiz_id))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS audit_logs (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id) ON DELETE SET NULL, actor_role TEXT NOT NULL, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, details TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_created ON audit_logs(actor_id, created_at DESC)");
@@ -222,10 +274,10 @@ public class DatabaseInitializer implements ApplicationRunner {
     }
 
     private void seedQuizzesOnce() {
-        Integer initialized = jdbc.queryForObject("SELECT COUNT(*) FROM app_metadata WHERE key='sample_quizzes_seeded'", Integer.class);
+        Integer initialized = jdbc.queryForObject("SELECT COUNT(*) FROM app_metadata WHERE `key`='sample_quizzes_seeded'", Integer.class);
         if (initialized != 0) return;
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM quizzes", Integer.class);
-        if (count != 0) { jdbc.update("INSERT INTO app_metadata(key,value) VALUES('sample_quizzes_seeded','existing')"); return; }
+        if (count != 0) { jdbc.update("INSERT INTO app_metadata(`key`,`value`) VALUES('sample_quizzes_seeded','existing')"); return; }
         List<SeedQuiz> quizzes = List.of(
             new SeedQuiz("space","Uma viagem pelo espaço","Planetas, estrelas e curiosidades para explorar outra galáxia.","Ciência","Médio",20,"lavender","MAIS JOGADO",List.of(
                 q("Qual é o maior planeta do Sistema Solar?","Júpiter é tão grande que todos os outros planetas caberiam dentro dele.","Saturno","Júpiter*","Netuno","Terra"),
@@ -272,7 +324,7 @@ public class DatabaseInitializer implements ApplicationRunner {
                 for(int oi=0;oi<question.answers.size();oi++) { String value=question.answers.get(oi); boolean correct=value.endsWith("*"); jdbc.update("INSERT INTO options(id,question_id,text,is_correct,order_index) VALUES(?,?,?,?,?)",questionId+"-"+oi,questionId,correct?value.substring(0,value.length()-1):value,correct?1:0,oi); }
             }
         }
-        jdbc.update("INSERT INTO app_metadata(key,value) VALUES('sample_quizzes_seeded','v1')");
+        jdbc.update("INSERT INTO app_metadata(`key`,`value`) VALUES('sample_quizzes_seeded','v1')");
     }
 
     private SeedQuestion q(String text,String explanation,String... answers) { return new SeedQuestion(text,explanation,List.of(answers)); }

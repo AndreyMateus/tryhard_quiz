@@ -41,7 +41,7 @@ import java.util.function.IntFunction;
 public class AdminDashboardController {
     public record UserRecord(String id,String name,String email,String role,int experience,int level,String equippedBorder,String equippedFont,int quizzes,int favorites,int attempts,String createdAt) {}
     public record AttemptRecord(String id,String quizId,String quizTitle,String userId,String userName,String userEmail,int score,int correctCount,int totalQuestions,int timeSpentSeconds,String startedAt,String finishedAt) {}
-    public record QuizRecord(String id,String title,String category,String difficulty,String authorId,String authorName,boolean published,int questionCount,String createdAt) {}
+    public record QuizRecord(String id,String title,String category,String difficulty,String authorId,String authorName,boolean published,String approvalStatus,int questionCount,String createdAt) {}
     public record FavoriteRecord(String userId,String userName,String userEmail,String quizId,String quizTitle,String createdAt) {}
     public record ReelSessionRecord(String id,String userId,String userName,String userEmail,String status,String categories,int totalQuestions,int correctCount,int incorrectCount,int bestCombo,int totalExperience,String startedAt,String finishedAt) {}
     public record ReelAnswerRecord(String id,String quizId,String questionId,String question,String selectedAnswer,String correctAnswer,boolean correct,int comboAfter,int experienceGained,int timeTakenSeconds,String explanation,String answeredAt) {}
@@ -107,7 +107,7 @@ public class AdminDashboardController {
 
     @GetMapping("/records/{section}")
     @Operation(summary = "Consultar uma página de registros administrativos", description = "As seções disponíveis são users, favorites, quizzes, attempts, reels e audit. O tamanho é limitado pelo servidor.")
-    public PageResult<?> records(@PathVariable String section,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="25") int size) {
+    public PageResult<?> records(@PathVariable String section,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="25") int size,@RequestParam(defaultValue="ALL") String filter) {
         int pageSize=Math.max(1,Math.min(size,100));
         return switch(section) {
             case "users" -> paged(p->userPage(p,pageSize),page,pageSize,count("SELECT COUNT(*) FROM users"));
@@ -115,7 +115,10 @@ public class AdminDashboardController {
             case "quizzes" -> paged(p->quizPage(p,pageSize),page,pageSize,count("SELECT COUNT(*) FROM quizzes"));
             case "attempts" -> paged(p->attemptPage(p,pageSize),page,pageSize,count("SELECT COUNT(*) FROM quiz_attempts"));
             case "reels" -> paged(p->reelPage(p,pageSize),page,pageSize,count("SELECT COUNT(*) FROM reel_sessions"));
-            case "audit" -> paged(p->auditPage(p,pageSize),page,pageSize,audit.count());
+            case "audit" -> {
+                String auditFilter=normalizeAuditFilter(filter);
+                yield paged(p->auditPage(p,pageSize,auditFilter),page,pageSize,auditCount(auditFilter));
+            }
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Seção administrativa não encontrada");
         };
     }
@@ -134,8 +137,8 @@ public class AdminDashboardController {
         String term=q==null?"":q.trim();
         if(term.isBlank()) return List.of();
         if(term.length()>100) term=term.substring(0,100);
-        String pattern="%"+term.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";
-        return jdbc.query("SELECT u.id,u.name,u.email,u.role,u.experience,u.equipped_border,u.equipped_font,u.created_at,(SELECT COUNT(*) FROM quizzes q WHERE q.author_id=u.id) quiz_count,(SELECT COUNT(*) FROM user_favorites f WHERE f.user_id=u.id) favorite_count,(SELECT COUNT(*) FROM quiz_attempts a WHERE a.user_id=u.id) attempt_count FROM users u WHERE u.name LIKE ? ESCAPE '\\' COLLATE NOCASE OR u.email LIKE ? ESCAPE '\\' COLLATE NOCASE ORDER BY u.name COLLATE NOCASE,u.id LIMIT 50",
+        String pattern="%"+term.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        return jdbc.query("SELECT u.id,u.name,u.email,u.role,u.experience,u.equipped_border,u.equipped_font,u.created_at,(SELECT COUNT(*) FROM quizzes q WHERE q.author_id=u.id) quiz_count,(SELECT COUNT(*) FROM user_favorites f WHERE f.user_id=u.id) favorite_count,(SELECT COUNT(*) FROM quiz_attempts a WHERE a.user_id=u.id) attempt_count FROM users u WHERE LOWER(u.name) LIKE LOWER(?) ESCAPE '!' OR LOWER(u.email) LIKE LOWER(?) ESCAPE '!' ORDER BY LOWER(u.name),u.id LIMIT 50",
             (rs,row)->{int xp=rs.getInt("experience");return new UserRecord(rs.getString("id"),rs.getString("name"),rs.getString("email"),rs.getString("role"),xp,Math.min(75,xp/100+1),rs.getString("equipped_border"),rs.getString("equipped_font"),rs.getInt("quiz_count"),rs.getInt("favorite_count"),rs.getInt("attempt_count"),rs.getString("created_at"));},pattern,pattern);
     }
 
@@ -197,7 +200,7 @@ public class AdminDashboardController {
         String key=switch(request.ranking()) { case "quizz100" -> "leaderboard_reset_quizz100"; case "players" -> "leaderboard_reset_players"; default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ranking inválido"); };
         LeaderboardService.ResetResult season=null;
         if("players".equals(request.ranking())) season=leaderboard.archiveCurrentAndStartNext();
-        else jdbc.update("INSERT INTO app_metadata(key,value) VALUES(?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key);
+        else jdbc.update("INSERT INTO app_metadata(`key`,`value`) VALUES(?,DATE_FORMAT(UTC_TIMESTAMP(3),'%Y-%m-%d %H:%i:%s.%f')) ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)",key);
         String actorId=authentication!=null&&authentication.getPrincipal() instanceof com.quizly.service.TokenService.Claims claims?claims.id():null;
         String details="reset_at="+LocalDateTime.now(reportingZone)+(season==null?"":";archivedSeason="+season.archivedSeasonNumber()+";nextSeason="+season.nextSeasonNumber()+";seasonId="+season.seasonId());
         audit.record(actorId,"ADMIN","ADMIN_RANKING_RESET",request.ranking(),request.ranking(),details);
@@ -217,8 +220,8 @@ public class AdminDashboardController {
     }
     private List<QuizRecord> quizPage(int page) { return quizPage(page,DEFAULT_PAGE_SIZE); }
     private List<QuizRecord> quizPage(int page,int size) {
-        return jdbc.query("SELECT q.id,q.title,q.category,q.difficulty,q.author_id,u.name author_name,q.published,q.created_at,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id ORDER BY q.created_at DESC,q.title,q.id LIMIT ? OFFSET ?",
-            (rs,row)->new QuizRecord(rs.getString("id"),rs.getString("title"),rs.getString("category"),rs.getString("difficulty"),rs.getString("author_id"),rs.getString("author_name"),rs.getInt("published")!=0,rs.getInt("question_count"),rs.getString("created_at")),size,offset(page,size));
+        return jdbc.query("SELECT q.id,q.title,q.category,q.difficulty,q.author_id,u.name author_name,q.published,q.approval_status,q.created_at,(SELECT COUNT(*) FROM questions p WHERE p.quiz_id=q.id) question_count FROM quizzes q LEFT JOIN users u ON u.id=q.author_id ORDER BY q.created_at DESC,q.title,q.id LIMIT ? OFFSET ?",
+            (rs,row)->new QuizRecord(rs.getString("id"),rs.getString("title"),rs.getString("category"),rs.getString("difficulty"),rs.getString("author_id"),rs.getString("author_name"),rs.getInt("published")!=0,rs.getString("approval_status"),rs.getInt("question_count"),rs.getString("created_at")),size,offset(page,size));
     }
     private List<FavoriteRecord> favoritePage(int page) { return favoritePage(page,DEFAULT_PAGE_SIZE); }
     private List<FavoriteRecord> favoritePage(int page,int size) {
@@ -227,13 +230,29 @@ public class AdminDashboardController {
     }
     private List<ReelSessionRecord> reelPage(int page) { return reelPage(page,DEFAULT_PAGE_SIZE); }
     private List<ReelSessionRecord> reelPage(int page,int size) {
-        return jdbc.query("SELECT s.id,s.user_id,u.name user_name,u.email user_email,s.status,s.started_at,s.finished_at,s.total_questions,s.correct_count,s.incorrect_count,s.best_combo,s.total_experience,COALESCE((SELECT GROUP_CONCAT(category, ', ') FROM reel_session_categories c WHERE c.session_id=s.id),'') categories FROM reel_sessions s JOIN users u ON u.id=s.user_id ORDER BY s.started_at DESC,s.id LIMIT ? OFFSET ?",
+        return jdbc.query("SELECT s.id,s.user_id,u.name user_name,u.email user_email,s.status,s.started_at,s.finished_at,s.total_questions,s.correct_count,s.incorrect_count,s.best_combo,s.total_experience,COALESCE((SELECT GROUP_CONCAT(category SEPARATOR ', ') FROM reel_session_categories c WHERE c.session_id=s.id),'') categories FROM reel_sessions s JOIN users u ON u.id=s.user_id ORDER BY s.started_at DESC,s.id LIMIT ? OFFSET ?",
             (rs,row)->new ReelSessionRecord(rs.getString("id"),rs.getString("user_id"),rs.getString("user_name"),rs.getString("user_email"),rs.getString("status"),rs.getString("categories"),rs.getInt("total_questions"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getInt("best_combo"),rs.getInt("total_experience"),rs.getString("started_at"),rs.getString("finished_at")),size,offset(page,size));
     }
     private List<AdminAuditRecord> auditPage(int page) { return auditPage(page,DEFAULT_PAGE_SIZE); }
     private List<AdminAuditRecord> auditPage(int page,int size) {
         return jdbc.query("SELECT a.id,a.actor_id,u.name actor_name,u.email actor_email,a.actor_role,a.action,a.resource_type,a.resource_id,a.details,a.created_at FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
             (rs,row)->new AdminAuditRecord(rs.getString("id"),rs.getString("actor_id"),rs.getString("actor_name"),rs.getString("actor_email"),rs.getString("actor_role"),rs.getString("action"),rs.getString("resource_type"),rs.getString("resource_id"),rs.getString("details"),rs.getString("created_at")),size,offset(page,size));
+    }
+
+    private String normalizeAuditFilter(String filter) {
+        String normalized=filter==null?"ALL":filter.trim().toUpperCase(Locale.ROOT);
+        if(!List.of("ALL","ADMIN","USER","SYSTEM").contains(normalized)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Filtro de auditoria inválido");
+        return normalized;
+    }
+    private long auditCount(String filter) {
+        if("ALL".equals(filter)) return audit.count();
+        Long count=jdbc.queryForObject("SELECT COUNT(*) FROM audit_logs WHERE actor_role=?",Long.class,filter);
+        return count==null?0:count;
+    }
+    private List<AdminAuditRecord> auditPage(int page,int size,String filter) {
+        if("ALL".equals(filter)) return auditPage(page,size);
+        return jdbc.query("SELECT a.id,a.actor_id,u.name actor_name,u.email actor_email,a.actor_role,a.action,a.resource_type,a.resource_id,a.details,a.created_at FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.actor_role=? ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
+            (rs,row)->new AdminAuditRecord(rs.getString("id"),rs.getString("actor_id"),rs.getString("actor_name"),rs.getString("actor_email"),rs.getString("actor_role"),rs.getString("action"),rs.getString("resource_type"),rs.getString("resource_id"),rs.getString("details"),rs.getString("created_at")),filter,size,offset(page,size));
     }
 
     @GetMapping("/audit")
@@ -267,7 +286,7 @@ public class AdminDashboardController {
     }
 
     private List<ReelSessionRecord> reelSessions(String id) {
-        return jdbc.query("SELECT s.id,s.user_id,u.name user_name,u.email user_email,s.status,s.started_at,s.finished_at,s.total_questions,s.correct_count,s.incorrect_count,s.best_combo,s.total_experience,COALESCE((SELECT GROUP_CONCAT(category, ', ') FROM reel_session_categories c WHERE c.session_id=s.id),'') categories FROM reel_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=?",
+        return jdbc.query("SELECT s.id,s.user_id,u.name user_name,u.email user_email,s.status,s.started_at,s.finished_at,s.total_questions,s.correct_count,s.incorrect_count,s.best_combo,s.total_experience,COALESCE((SELECT GROUP_CONCAT(category SEPARATOR ', ') FROM reel_session_categories c WHERE c.session_id=s.id),'') categories FROM reel_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=?",
             (rs,row)->new ReelSessionRecord(rs.getString("id"),rs.getString("user_id"),rs.getString("user_name"),rs.getString("user_email"),rs.getString("status"),rs.getString("categories"),rs.getInt("total_questions"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getInt("best_combo"),rs.getInt("total_experience"),rs.getString("started_at"),rs.getString("finished_at")),id);
     }
 

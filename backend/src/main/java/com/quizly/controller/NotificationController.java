@@ -48,7 +48,7 @@ public class NotificationController {
         String userId=userId(auth);
         Integer exists=jdbc.queryForObject("SELECT COUNT(*) FROM system_notifications WHERE id=?",Integer.class,notificationId);
         if(exists==null||exists==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Notificação não encontrada");
-        jdbc.update("INSERT OR IGNORE INTO user_notification_reads(notification_id,user_id) VALUES(?,?)",notificationId,userId);
+        jdbc.update("INSERT IGNORE INTO user_notification_reads(notification_id,user_id) VALUES(?,?)",notificationId,userId);
     }
 
     private String userId(Authentication auth) {

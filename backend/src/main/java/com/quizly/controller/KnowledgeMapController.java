@@ -58,10 +58,10 @@ public class KnowledgeMapController {
         List<String> names=jdbc.query("SELECT name FROM users WHERE id=?",(rs,row)->rs.getString("name"),userId);
         if(names.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Jogador não encontrado");
         List<SubjectMastery> subjects=jdbc.query(
-            "SELECT subject,COUNT(*) answered,SUM(correct) correct FROM ("+ANSWERS+") answers GROUP BY subject ORDER BY (SUM(correct)*1.0/COUNT(*)) ASC,COUNT(*) DESC,subject COLLATE NOCASE ASC",
+            "SELECT subject,COUNT(*) answered,SUM(correct) correct FROM ("+ANSWERS+") answers GROUP BY subject ORDER BY (SUM(correct)*1.0/COUNT(*)) ASC,COUNT(*) DESC,subject ASC",
             (rs,row)->new SubjectMastery(rs.getString("subject"),rs.getLong("answered"),rs.getLong("correct"),percent(rs.getLong("correct"),rs.getLong("answered"))),userId,userId);
         List<WeakTopic> weakTopics=jdbc.query(
-            "SELECT subject,topic,COUNT(*) answered,SUM(correct) correct FROM ("+ANSWERS+") answers GROUP BY subject,topic HAVING COUNT(*)>=3 AND SUM(correct)*1.0/COUNT(*)<0.60 ORDER BY SUM(correct)*1.0/COUNT(*) ASC,COUNT(*) DESC,topic COLLATE NOCASE ASC LIMIT 8",
+            "SELECT subject,topic,COUNT(*) answered,SUM(correct) correct FROM ("+ANSWERS+") answers GROUP BY subject,topic HAVING COUNT(*)>=3 AND SUM(correct)*1.0/COUNT(*)<0.60 ORDER BY SUM(correct)*1.0/COUNT(*) ASC,COUNT(*) DESC,topic ASC LIMIT 8",
             (rs,row)->new WeakTopic(rs.getString("subject"),rs.getString("topic"),rs.getLong("answered"),rs.getLong("correct"),percent(rs.getLong("correct"),rs.getLong("answered"))),userId,userId);
         long answered=subjects.stream().mapToLong(SubjectMastery::answered).sum();
         long correct=subjects.stream().mapToLong(SubjectMastery::correct).sum();

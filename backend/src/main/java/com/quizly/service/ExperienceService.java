@@ -44,22 +44,22 @@ public class ExperienceService {
         if (jdbc.queryForObject("SELECT COUNT(*) FROM experience_events WHERE event_type='QUIZ_ATTEMPT' AND source_id=?", Integer.class, attemptId) > 0) return 0;
         int points = 10 + Math.max(0, correctAnswers) * 2;
         jdbc.update("UPDATE users SET experience=experience+? WHERE id=?", points, userId);
-        jdbc.update("INSERT INTO experience_events(id,user_id,event_type,source_id,amount,created_at) VALUES(?,?,'QUIZ_ATTEMPT',?,?,?)", UUID.randomUUID().toString(), userId, attemptId, points, java.time.Instant.now().toString());
+        jdbc.update("INSERT INTO experience_events(id,user_id,event_type,source_id,amount,created_at) VALUES(?,?,'QUIZ_ATTEMPT',?,?,?)", UUID.randomUUID().toString(), userId, attemptId, points, java.sql.Timestamp.from(java.time.Instant.now()));
         return points;
     }
 
     @Transactional
     public void awardForDailyChallenge(String userId, String challengeDate, String attemptId, int points) {
         String sourceId = userId + ":" + challengeDate;
-        int inserted = jdbc.update("INSERT OR IGNORE INTO experience_events(id,user_id,event_type,source_id,amount,created_at) VALUES(?,?,'DAILY_CHALLENGE',?,?,?)",
-            UUID.randomUUID().toString(), userId, sourceId, points, java.time.Instant.now().toString());
+        int inserted = jdbc.update("INSERT IGNORE INTO experience_events(id,user_id,event_type,source_id,amount,created_at) VALUES(?,?,'DAILY_CHALLENGE',?,?,?)",
+            UUID.randomUUID().toString(), userId, sourceId, points, java.sql.Timestamp.from(java.time.Instant.now()));
         if (inserted > 0) jdbc.update("UPDATE users SET experience=experience+? WHERE id=?", points, userId);
     }
 
     @Transactional
     public void awardForReelAnswer(String userId, String sessionId, String answerId, int points) {
         jdbc.update("UPDATE users SET experience=experience+? WHERE id=?", points, userId);
-        jdbc.update("INSERT INTO experience_events(id,user_id,event_type,source_id,reel_session_id,amount,created_at) VALUES(?,?,'REEL_ANSWER',?,?,?,?)", UUID.randomUUID().toString(), userId, answerId, sessionId, points, java.time.Instant.now().toString());
+        jdbc.update("INSERT INTO experience_events(id,user_id,event_type,source_id,reel_session_id,amount,created_at) VALUES(?,?,'REEL_ANSWER',?,?,?,?)", UUID.randomUUID().toString(), userId, answerId, sessionId, points, java.sql.Timestamp.from(java.time.Instant.now()));
     }
 
     public ProfileProgress profile(String userId) {
