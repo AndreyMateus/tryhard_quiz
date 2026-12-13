@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS quizzes (
   INDEX idx_quizzes_author_created (author_id,created_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS quiz_categories (
+  id VARCHAR(191) NOT NULL PRIMARY KEY,
+  name VARCHAR(60) NOT NULL UNIQUE,
+  active TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO quiz_categories(id,name,active)
+SELECT UUID(),category,1 FROM (SELECT DISTINCT TRIM(category) category FROM quizzes WHERE TRIM(category)<>'') existing_categories;
+
 CREATE TABLE IF NOT EXISTS questions (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
   quiz_id VARCHAR(191) NOT NULL,
@@ -363,6 +373,7 @@ CREATE TABLE IF NOT EXISTS group_rooms (
   current_turn_order INT NOT NULL DEFAULT 0,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   competition_type VARCHAR(8) NOT NULL DEFAULT 'COOP' CHECK (competition_type IN ('COOP','DUEL','TEAMS')),
+  minimum_players INT NOT NULL DEFAULT 2,
   CONSTRAINT fk_group_room_host FOREIGN KEY (host_user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_group_rooms_code_status (access_code,status)
 ) ENGINE=InnoDB;
@@ -405,10 +416,12 @@ CREATE TABLE IF NOT EXISTS group_room_messages (
   author_id VARCHAR(191) NOT NULL,
   author_name VARCHAR(80) NOT NULL,
   content VARCHAR(500) NOT NULL,
+  team_no TINYINT NULL DEFAULT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_group_messages_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
   CONSTRAINT fk_group_messages_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
-  INDEX idx_group_room_messages_created (room_id,created_at,id)
+  INDEX idx_group_room_messages_created (room_id,created_at,id),
+  INDEX idx_group_room_messages_channel (room_id,team_no,created_at,id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS group_room_questions (
@@ -448,4 +461,18 @@ CREATE TABLE IF NOT EXISTS forum_posts (
   CONSTRAINT fk_forum_posts_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_forum_posts_created (created_at,id),
   INDEX idx_forum_posts_author_created (author_id,created_at,id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS forum_comments (
+  id VARCHAR(191) NOT NULL PRIMARY KEY,
+  post_id VARCHAR(191) NOT NULL,
+  parent_comment_id VARCHAR(191),
+  author_id VARCHAR(191) NOT NULL,
+  content VARCHAR(1000) NOT NULL CHECK (CHAR_LENGTH(content) BETWEEN 2 AND 1000),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_forum_comments_post FOREIGN KEY (post_id) REFERENCES forum_posts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_forum_comments_parent FOREIGN KEY (parent_comment_id) REFERENCES forum_comments(id) ON DELETE CASCADE,
+  CONSTRAINT fk_forum_comments_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_forum_comments_post_created (post_id,created_at,id),
+  INDEX idx_forum_comments_parent (parent_comment_id)
 ) ENGINE=InnoDB;

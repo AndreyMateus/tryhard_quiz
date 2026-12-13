@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Award, Check, ChevronDown, CircleHelp, Flame, Heart, LogIn, Shield, Target, Trophy, X } from 'lucide-react';
 import { apiFetch, responseMessage, SessionUser } from './api';
 import Breadcrumbs from './Breadcrumbs';
@@ -27,6 +27,8 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
   const [autoAdvance, setAutoAdvance] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const feedRef = useRef<HTMLDivElement>(null);
   const requestInFlight = useRef(false);
+  const startInFlight = useRef(false);
+  const scrollToNextQuestionRef = useRef(false);
   const advanceTimerRef = useRef<number | null>(null);
   const exitConfirmRef = useRef<HTMLButtonElement>(null);
   const lastItem = items[items.length - 1];
@@ -66,19 +68,21 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
       if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível carregar a próxima pergunta.'));
       const result = await response.json() as { session: ReelSession; question: ReelQuestion; weakCategory?: string | null };
       setSession(result.session);
-      setItems([{ question: result.question, presentedAt: Date.now(), selectedOptionId: '', weakCategory: result.weakCategory }]);
+      scrollToNextQuestionRef.current = true;
+      setItems(current => [...current.slice(-1), { question: result.question, presentedAt: Date.now(), selectedOptionId: '', weakCategory: result.weakCategory }]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível carregar a próxima pergunta.');
     } finally {
       requestInFlight.current = false;
       setLoadingNext(false);
+      setAdvancing(false);
     }
-  }, [lastItem, session]);
+  }, [lastItem, reducedMotion, session]);
 
-  const start = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canStart) return;
+  const start = async () => {
+    if (!canStart || busy || startInFlight.current) return;
     if (!user) { onRequestLogin(); return; }
+    startInFlight.current = true;
     setBusy(true);
     setError('');
     try {
@@ -89,15 +93,25 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
       onSessionActiveChange(true);
       setItems([]);
       setSummary(null);
-      setNotice(mode === 'TRYHARD' ? 'TryHard Reel iniciado. Os erros reforçam a categoria; os acertos reduzem o reforço gradualmente.' : mode === 'SURVIVAL' ? 'Você começa com 3 vidas. A cada 5 perguntas a dificuldade sobe; o terceiro erro encerra a partida.' : mode === 'BOSS20' ? 'Boss Quiz: 20 questões difíceis. Acerte pelo menos 16 para derrotar o chefe.' : 'Sequência iniciada. Cada resposta é salva no momento em que você responde.');
+      setNotice('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível iniciar o modo Reel.');
-    } finally { setBusy(false); }
+    } finally {
+      startInFlight.current = false;
+      setBusy(false);
+    }
   };
 
   useEffect(() => {
     if (session && !items.length && !loadingNext && !error) void loadNext();
   }, [session, items.length, loadingNext, error, loadNext]);
+
+  useLayoutEffect(() => {
+    if (!scrollToNextQuestionRef.current || !items.length) return;
+    scrollToNextQuestionRef.current = false;
+    const cards = feedRef.current?.querySelectorAll<HTMLElement>('.reel-card');
+    cards?.[cards.length - 1]?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [items, reducedMotion]);
 
   const setChoice = (questionId: string, optionId: string) => {
     setItems(current => current.map(item => item.question.questionId === questionId && !item.answer ? { ...item, selectedOptionId: optionId } : item));
@@ -115,8 +129,7 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
       if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível salvar sua resposta.'));
       const result = await response.json() as ReelAnswer;
       setSession(result.session);
-      const answeredItem = { ...item, answer: result };
-      setItems([answeredItem]);
+      setItems(current => current.map(currentItem => currentItem.question.questionId === item.question.questionId ? { ...currentItem, answer: result } : currentItem));
       if (result.session.status === 'FINISHED') {
         setSummary(result.session);
         onSessionActiveChange(false);
@@ -125,8 +138,6 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
       if (autoAdvance) {
         setAdvancing(!reducedMotion);
         advanceTimerRef.current = window.setTimeout(() => {
-          setItems([]);
-          setAdvancing(false);
           void loadNext(true);
         }, 1100);
       }
@@ -138,7 +149,17 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
   const onFeedScroll = () => {
     const feed = feedRef.current;
     if (!feed || !lastItem?.answer || advancing || loadingNext || requestInFlight.current) return;
-    if (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 150) void loadNext();
+    if (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 150) {
+      if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+      void loadNext();
+    }
+  };
+
+  const advanceToNext = () => {
+    if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = null;
+    void loadNext();
   };
 
   const requestExit = () => {
@@ -187,14 +208,14 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
   return <main id="main-content" tabIndex={-1} className={'reels-shell' + (session && !summary ? ' is-playing' : '') + (mode === 'TRYHARD' ? ' is-tryhard' : '') + (mode === 'SURVIVAL' ? ' is-survival' : '') + (mode === 'BOSS20' ? ' is-boss' : '')}>
     {(!session || summary) && <div className="reel-page-breadcrumb"><Breadcrumbs items={[{ label: 'Biblioteca', onSelect: requestExit }, { label: modeTitle }]} /></div>}
 
-    {error && <div className="reel-error" role="alert"><span>{error}</span>{session && !items.length && <button type="button" className="table-action" onClick={() => void loadNext()}>Tentar novamente</button>}</div>}
+    {error && session && <div className="reel-error" role="alert"><span>{error}</span>{session && !items.length && <button type="button" className="table-action" onClick={() => void loadNext()}>Tentar novamente</button>}</div>}
 
     {!session && !summary && <section className="reel-setup" aria-labelledby="reel-setup-heading">
       <div className="reel-mode-picker" role="group" aria-label="Escolha o modo de jogo">
         {([['REEL','Reel','Sequência livre'],['TRYHARD','TryHard','Reforce seus erros'],['SURVIVAL','Sobrevivência','3 vidas'],['BOSS20','Boss Quiz','20 difíceis']] as [GameMode,string,string][]).map(([id,label,detail]) => <button key={id} type="button" className={mode===id?'selected':''} aria-pressed={mode===id} onClick={() => onModeChange(id)}><span>{id==='SURVIVAL'?<Heart size={17} aria-hidden="true"/>:id==='BOSS20'?<Trophy size={17} aria-hidden="true"/>:id==='TRYHARD'?<Target size={17} aria-hidden="true"/>:<Flame size={17} aria-hidden="true"/>}</span><strong>{label}</strong><small>{detail}</small></button>)}
       </div>
       <div className="reel-setup__intro"><span className="eyebrow"><Flame size={15} aria-hidden="true" /> {mode === 'TRYHARD' ? 'PRÁTICA ADAPTATIVA' : mode === 'SURVIVAL' ? 'SOBREVIVA AO DESAFIO' : mode === 'BOSS20' ? 'DESAFIO ESPECIAL' : 'SEQUÊNCIA INFINITA'}</span><h1 id="reel-setup-heading">{mode === 'TRYHARD' ? 'Supere seus pontos fracos.' : mode === 'SURVIVAL' ? 'Quantas perguntas você aguenta?' : mode === 'BOSS20' ? 'Derrote o chefe.' : 'Um quiz puxa o próximo.'}</h1><p>{modeIntro}</p></div>
-      <form className="reel-category-panel" onSubmit={start}>
+      <form className="reel-category-panel" onSubmit={event => { event.preventDefault(); void start(); }}>
         <div className="reel-panel-heading"><div><h2>{challengeMode?'Todas as matérias':'Escolha as categorias'}</h2><p>{challengeMode?'As perguntas serão sorteadas entre todos os quizzes publicados.':`${selectionLabel} · até 10`}</p></div><CircleHelp size={20} aria-hidden="true" /></div>
         {!categories.length ? <p className="reel-empty">As categorias aparecem quando o backend estiver conectado.</p> : challengeMode ? <div className="reel-game-rules"><span>{mode==='SURVIVAL'?<Heart size={18} aria-hidden="true"/>:<Shield size={18} aria-hidden="true"/>}</span><p>{mode==='SURVIVAL'?'3 vidas · a cada 5 questões, a dificuldade sobe de fácil para médio e depois difícil.':<>20 questões difíceis · pontuação mínima: <strong>16 acertos</strong>.</>}</p></div> : <div className="reel-category-grid" role="group" aria-label="Categorias para a sequência de quizzes">
           {categories.map(category => <label className={selectedCategories.includes(category) ? 'selected' : ''} key={category}>
@@ -202,23 +223,24 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
             <span className="reel-category-check" aria-hidden="true">{selectedCategories.includes(category) && <Check size={14} />}</span><span>{category}</span>
           </label>)}
         </div>}
-        <div className="reel-start-row"><p>{user ? `Sua conta: ${user.name}. Cada resposta será registrada no seu histórico.` : 'Entre na sua conta para salvar respostas e receber XP.'}</p><button className="reel-start-btn" type="submit" disabled={!canStart || busy}>{busy ? 'Preparando…' : user ? 'Começar sequência' : <><LogIn size={17} aria-hidden="true" /> Entrar e começar</>} <ChevronDown size={17} aria-hidden="true" /></button></div>
+        <div className="reel-start-row"><p>{user ? `Sua conta: ${user.name}. Cada resposta será registrada no seu histórico.` : 'Entre na sua conta para salvar respostas e receber XP.'}</p><button className="reel-start-btn" type="button" onClick={() => void start()} disabled={!canStart || busy}>{busy ? 'Iniciando…' : !canStart ? categories.length ? 'Selecione uma categoria' : 'Sem matérias disponíveis' : user ? 'Começar sequência' : <><LogIn size={17} aria-hidden="true" /> Entrar e começar</>} {canStart && !busy && <ChevronDown size={17} aria-hidden="true" />}</button></div>
+        {!session && error && <p className="reel-setup-error" role="alert">{error}</p>}
       </form>
       {notice && <p className="reel-notice" role="status">{notice}</p>}
     </section>}
 
     {session && !summary && <>
+      {mode==='SURVIVAL' && <div className="reel-challenge-status survival-status" aria-label="Vidas e nível de dificuldade"><div className="reel-lives">{[0,1,2].map(life=><Heart key={life} size={21} fill={life<session.livesRemaining?'currentColor':'none'} aria-hidden="true" />)}<strong>{session.livesRemaining} {session.livesRemaining===1?'vida':'vidas'}</strong></div><span>Nível {session.difficultyStage} · {session.difficultyStage===1?'Fácil':session.difficultyStage===2?'Médio':'Difícil'}</span></div>}
+      {mode==='BOSS20' && <div className="reel-challenge-status boss-status" aria-label="Progresso e pontuação do Boss Quiz"><div><strong>Questão {Math.min(20,session.totalQuestions+(lastItem?.answer?0:1))}/20</strong><span>{session.correctCount} acertos · mínimo 16</span></div><div className="boss-progress" role="progressbar" aria-label="Progresso do desafio Boss" aria-valuemin={0} aria-valuemax={20} aria-valuenow={Math.min(20,session.totalQuestions+(lastItem?.answer?0:1))}><span style={{width:`${Math.min(100,(session.totalQuestions+(lastItem?.answer?0:1))*5)}%`}} /></div></div>}
       <div className="reel-feed" ref={feedRef} onScroll={onFeedScroll} aria-label={modeTitle}>
         {notice && <p className="reel-feed-notice" role="status">{notice}</p>}
-        {mode==='SURVIVAL' && <div className="reel-challenge-status survival-status" aria-label="Vidas e nível de dificuldade"><div className="reel-lives">{[0,1,2].map(life=><Heart key={life} size={21} fill={life<session.livesRemaining?'currentColor':'none'} aria-hidden="true" />)}<strong>{session.livesRemaining} {session.livesRemaining===1?'vida':'vidas'}</strong></div><span>Nível {session.difficultyStage} · {session.difficultyStage===1?'Fácil':session.difficultyStage===2?'Médio':'Difícil'}</span></div>}
-        {mode==='BOSS20' && <div className="reel-challenge-status boss-status" aria-label="Progresso e pontuação do Boss Quiz"><div><strong>Questão {Math.min(20,session.totalQuestions+(lastItem?.answer?0:1))}/20</strong><span>{session.correctCount} acertos · mínimo 16</span></div><div className="boss-progress" role="progressbar" aria-label="Progresso do desafio Boss" aria-valuemin={0} aria-valuemax={20} aria-valuenow={Math.min(20,session.totalQuestions+(lastItem?.answer?0:1))}><span style={{width:`${Math.min(100,(session.totalQuestions+(lastItem?.answer?0:1))*5)}%`}} /></div></div>}
-        {items.map(item => <article className={'reel-card' + (advancing ? ' is-leaving' : '')} key={item.question.questionId} aria-labelledby={'reel-question-' + item.question.questionId}>
-          {item.weakCategory && (
+        {items.map(item => <article className="reel-card" key={item.question.questionId} aria-labelledby={'reel-question-' + item.question.questionId}>
+          {mode === 'TRYHARD' && item.weakCategory && (
             <aside className="reel-weak-category-alert" role="alert">
               <span className="reel-weak-icon" aria-hidden="true"><AlertTriangle size={18} /></span>
               <div className="reel-weak-text">
-                <strong>{mode === 'TRYHARD' ? `TryHard Reel: mais questões de ${item.weakCategory}` : `Modo Reforço: mais questões de ${item.weakCategory}`}</strong>
-                <span>{mode === 'TRYHARD' ? 'Os erros recentes aumentaram a frequência desta categoria. Conforme você acerta, ela volta gradualmente ao equilíbrio.' : 'Identificamos erros recentes nesta categoria. Praticando mais aqui para você dominar o conteúdo!'}</span>
+                <strong>TryHard Reel: mais questões de {item.weakCategory}</strong>
+                <span>Os erros recentes aumentaram a frequência desta categoria. Conforme você acerta, ela volta gradualmente ao equilíbrio.</span>
               </div>
             </aside>
           )}
@@ -240,9 +262,9 @@ export default function Reels({ categories, user, mode, onModeChange, onRequestL
           {item.answer && <div className="reel-card__footer"><span><Award size={17} aria-hidden="true" /> +{item.answer.experienceGained} XP salvos</span><span>{autoAdvance ? 'Próxima pergunta chegando…' : 'Leia o feedback e avance quando quiser.'}</span></div>}
         </article>)}
         {loadingNext && <div className="reel-loading" role="status" aria-live="polite"><span className="reel-loading-dot" aria-hidden="true" /><span className="visually-hidden">Carregando a próxima pergunta</span></div>}
-        {lastItem?.answer && !loadingNext && !advancing && <div className="reel-next-prompt"><p>Pronto para a próxima?</p><button type="button" className="reel-next-btn" onClick={() => void loadNext()}>Próximo Reel <ChevronDown size={18} aria-hidden="true" /></button></div>}
-        <div className="reel-active-exit-wrap"><button className="reel-active-exit" type="button" onClick={requestExit}><X size={17} aria-hidden="true" /> Sair do modo Reel</button></div>
+        {lastItem?.answer && !loadingNext && !advancing && <div className="reel-next-prompt"><p>Pronto para a próxima?</p><button type="button" className="reel-next-btn" onClick={advanceToNext}>Próximo Reel <ChevronDown size={18} aria-hidden="true" /></button></div>}
       </div>
+      <div className="reel-active-exit-wrap"><button className="reel-active-exit" type="button" onClick={requestExit}><X size={17} aria-hidden="true" /> Sair do modo Reel</button></div>
     </>}
 
     {summary && <section className="reel-summary" aria-labelledby="reel-summary-heading">

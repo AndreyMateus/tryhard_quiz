@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ImagePlus, RotateCcw, Save } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
+import AdminInfoTooltip from './AdminInfoTooltip';
 
 const FALLBACK_COVER = '/default-quiz-cover.png';
 type Props = { onChanged: (coverDataUrl: string | null) => void };
@@ -58,7 +59,7 @@ export default function AdminQuizCoverSettings({ onChanged }: Props) {
 
   const preview = draftCover ?? savedCover ?? FALLBACK_COVER;
   return <section className="admin-cover-settings" aria-labelledby="admin-cover-title">
-    <div className="admin-cover-copy"><span className="eyebrow"><ImagePlus size={16} aria-hidden="true" /> APARÊNCIA DA BIBLIOTECA</span><h2 id="admin-cover-title">Capa padrão dos quizzes</h2><p>Esta imagem aparece nos cards de quizzes que não têm uma capa própria.</p>
+    <div className="admin-cover-copy"><span className="eyebrow"><ImagePlus size={16} aria-hidden="true" /> APARÊNCIA DA BIBLIOTECA</span><h2 id="admin-cover-title">Capa padrão dos quizzes<AdminInfoTooltip text="Imagem usada nos cards dos quizzes sem capa própria. Alterar esta configuração não substitui capas personalizadas já cadastradas." /></h2><p>Esta imagem aparece nos cards de quizzes que não têm uma capa própria.</p>
       <label className="cover-upload-btn"> <ImagePlus size={17} aria-hidden="true" /> Escolher imagem<input type="file" accept="image/*" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ''; }} /></label>
       <small>JPG, PNG ou WebP · até 12 MB. A imagem é otimizada ao enviar.</small>
     </div>

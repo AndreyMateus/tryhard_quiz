@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { ArrowLeft, Megaphone, Send, Trash2 } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
+import AdminInfoTooltip from './AdminInfoTooltip';
 
 const dateLabel = (value?: string) => value
   ? new Date(value.replace(' ', 'T') + (value.endsWith('Z') ? '' : 'Z')).toLocaleString('pt-BR')
@@ -62,14 +63,14 @@ export default function AdminNotifications({ onClose, onSent }: { onClose: () =>
   return <main id="main-content" tabIndex={-1} className="admin-notifications-page">
     <Breadcrumbs items={[{ label: 'Painel administrativo', onSelect: onClose }, { label: 'Notificações do sistema' }]} />
     <button className="back-link" type="button" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Voltar ao painel administrativo</button>
-    <header className="admin-notifications-heading"><div><span className="eyebrow"><Megaphone size={16} aria-hidden="true" /> COMUNICAÇÃO COM USUÁRIOS</span><h1>Notificações do sistema</h1><p>Envie um aviso para todos os usuários. A prévia mostra como a mensagem ficará no menu de notificações.</p></div></header>
+    <header className="admin-notifications-heading"><div><span className="eyebrow"><Megaphone size={16} aria-hidden="true" /> COMUNICAÇÃO COM USUÁRIOS</span><h1>Notificações do sistema<AdminInfoTooltip text="Uma notificação enviada é distribuída a todas as contas cadastradas e aparece como não lida no menu de notificações dos usuários." /></h1><p>Envie um aviso para todos os usuários. A prévia mostra como a mensagem ficará no menu de notificações.</p></div></header>
     {error && <div className="form-error" role="alert">{error}</div>}
     {success && <div className="form-success" role="status">{success}</div>}
     <div className="admin-notifications-layout">
       <section className="admin-notification-form-panel profile-panel" aria-labelledby="admin-notification-form-heading">
         <h2 id="admin-notification-form-heading">Nova mensagem</h2>
         <form className="admin-notification-form" onSubmit={submit}>
-          <label htmlFor="notification-title">Título<input id="notification-title" required maxLength={100} value={title} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Novidade no TryHard Quiz" /></label>
+          <label htmlFor="notification-title">Título<input id="notification-title" required maxLength={100} value={title} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Novidade no TryhardQuiz" /></label>
           <label htmlFor="notification-message">Mensagem<textarea id="notification-message" required maxLength={4000} rows={9} value={message} onChange={event => setMessage(event.target.value)} placeholder="Escreva o aviso que todos os usuários receberão." /></label>
           <small>{message.length}/4000 caracteres</small>
           <button className="primary-btn" type="submit" disabled={busy || !title.trim() || !message.trim()}><Send size={17} aria-hidden="true" /> {busy ? 'Enviando…' : 'Enviar para todos'}</button>
@@ -88,7 +89,7 @@ export default function AdminNotifications({ onClose, onSent }: { onClose: () =>
       </section>
     </div>
     <section className="admin-notification-history profile-panel" aria-labelledby="admin-notification-history-heading">
-      <div className="profile-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2 id="admin-notification-history-heading">Avisos enviados</h2></div><span>{sentNotifications.length}</span></div>
+      <div className="profile-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2 id="admin-notification-history-heading">Avisos enviados<AdminInfoTooltip text="Lista e quantidade de notificações já publicadas para os usuários. Remover um aviso o retira da caixa de notificações de todos." /></h2></div><span>{sentNotifications.length}</span></div>
       {loadingHistory ? <p className="panel-intro" role="status">Carregando avisos…</p> : sentNotifications.length ? <div className="admin-notification-history-list">
         {sentNotifications.map(notification => <article className="admin-notification-history-item" key={notification.id}>
           <div><strong>{notification.title}</strong><time>{dateLabel(notification.createdAt)}</time><p>{notification.message}</p></div>

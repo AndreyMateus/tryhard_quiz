@@ -48,8 +48,9 @@ public class AdminDashboardController {
     public record ReelDetail(ReelSessionRecord session,List<ReelAnswerRecord> answers) {}
     public record AdminAuditRecord(String id,String actorId,String actorName,String actorEmail,String actorRole,String action,String resourceType,String resourceId,String details,String createdAt) {}
     public record DailyActivity(String date,long registrations,long answers,long correctAnswers,long incorrectAnswers) {}
+    public record CategoryPerformance(String category,long correctAnswers,long incorrectAnswers) {}
     public record PageResult<T>(List<T> items,int page,int size,long totalElements,int totalPages) {}
-    public record Dashboard(int users,int admins,int quizzes,int publishedQuizzes,int attempts,int completedAttempts,int auditEvents,long totalExperience,int favorites,long reports,long openReports,long registeredToday,long answersToday,long usersAnsweredToday,long correctAnswersToday,long incorrectAnswersToday,String reportingTimeZone,List<DailyActivity> activityByDay,List<UserRecord> userRecords,List<AttemptRecord> attemptRecords,List<QuizRecord> quizRecords,List<FavoriteRecord> favoriteRecords,List<AdminAuditRecord> auditEventsAll,int reelSessions,int reelAnswered,int reelCorrect,int reelIncorrect,long reelExperience,List<ReelSessionRecord> reelSessionRecords) {}
+    public record Dashboard(int users,int admins,int quizzes,int publishedQuizzes,int attempts,int completedAttempts,int auditEvents,long totalExperience,int favorites,long reports,long openReports,long registeredToday,long answersToday,long usersAnsweredToday,long correctAnswersToday,long incorrectAnswersToday,String reportingTimeZone,List<DailyActivity> activityByDay,List<CategoryPerformance> categoryPerformance,List<UserRecord> userRecords,List<AttemptRecord> attemptRecords,List<QuizRecord> quizRecords,List<FavoriteRecord> favoriteRecords,List<AdminAuditRecord> auditEventsAll,int reelSessions,int reelAnswered,int reelCorrect,int reelIncorrect,long reelExperience,List<ReelSessionRecord> reelSessionRecords) {}
     public record AnswerRecord(String id,String questionId,String selectedOptionId,String question,String selectedAnswer,String correctAnswer,boolean correct,int timeTakenSeconds,String explanation) {}
     public record AttemptDetail(AttemptRecord attempt,List<AnswerRecord> answers) {}
     public record PlayerProfile(String id,String name,String email,int level,int experience,String avatarDataUrl,String publicCoverDataUrl,String publicBio,String instagramUrl,String youtubeUrl,String twitchUrl,String equippedBorder,String equippedFont) {}
@@ -94,13 +95,14 @@ public class AdminDashboardController {
         long correctAnswersToday=countLong("SELECT COUNT(*) FROM audit_logs WHERE action IN ('QUIZ_ANSWER_CORRECT','REEL_ANSWER_CORRECT') AND created_at>=? AND created_at<?",today.start(),today.end());
         long incorrectAnswersToday=countLong("SELECT COUNT(*) FROM audit_logs WHERE action IN ('QUIZ_ANSWER_INCORRECT','REEL_ANSWER_INCORRECT') AND created_at>=? AND created_at<?",today.start(),today.end());
         List<DailyActivity> activityByDay=activityByDay();
+        List<CategoryPerformance> categoryPerformance=categoryPerformance();
         int reelSessions=count("SELECT COUNT(*) FROM reel_sessions");
         int reelAnswered=count("SELECT COALESCE(SUM(total_questions),0) FROM reel_sessions");
         int reelCorrect=count("SELECT COALESCE(SUM(correct_count),0) FROM reel_sessions");
         int reelIncorrect=count("SELECT COALESCE(SUM(incorrect_count),0) FROM reel_sessions");
         Long reelExperience=jdbc.queryForObject("SELECT COALESCE(SUM(total_experience),0) FROM reel_sessions",Long.class);
         return new Dashboard(users,admins,quizzes,published,attempts,completed,audit.count(),experience==null?0:experience,favorites,reports,openReports,
-            registeredToday,answersToday,usersAnsweredToday,correctAnswersToday,incorrectAnswersToday,reportingZone.getId(),activityByDay,
+            registeredToday,answersToday,usersAnsweredToday,correctAnswersToday,incorrectAnswersToday,reportingZone.getId(),activityByDay,categoryPerformance,
             userPage(0),attemptPage(0),quizPage(0),favoritePage(0),auditPage(0),
             reelSessions,reelAnswered,reelCorrect,reelIncorrect,reelExperience==null?0:reelExperience,reelPage(0));
     }
@@ -204,7 +206,7 @@ public class AdminDashboardController {
         String actorId=authentication!=null&&authentication.getPrincipal() instanceof com.quizly.service.TokenService.Claims claims?claims.id():null;
         String details="reset_at="+LocalDateTime.now(reportingZone)+(season==null?"":";archivedSeason="+season.archivedSeasonNumber()+";nextSeason="+season.nextSeasonNumber()+";seasonId="+season.seasonId());
         audit.record(actorId,"ADMIN","ADMIN_RANKING_RESET",request.ranking(),request.ranking(),details);
-        String message=season==null?"Quizz100 reiniciado.":"Temporada "+season.archivedSeasonNumber()+" arquivada. Temporada "+season.nextSeasonNumber()+" iniciada.";
+        String message=season==null?"Top Quizzes reiniciado.":"Temporada "+season.archivedSeasonNumber()+" arquivada. Temporada "+season.nextSeasonNumber()+" iniciada.";
         return java.util.Map.of("message",message);
     }
 
@@ -270,7 +272,7 @@ public class AdminDashboardController {
             (rs,row)->new AttemptRecord(rs.getString("id"),rs.getString("quiz_id"),rs.getString("quiz_title"),rs.getString("user_id"),rs.getString("user_name"),rs.getString("user_email"),rs.getInt("total_score"),rs.getInt("correct_count"),rs.getInt("total_questions"),rs.getInt("time_spent_seconds"),rs.getString("started_at"),rs.getString("finished_at")),id);
         if(attempts.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Tentativa não encontrada");
         List<AnswerRecord> answers=jdbc.query(
-            "SELECT id,question_id,selected_option_id,question_text,selected_answer,correct_answer,is_correct,time_taken_seconds,explanation FROM attempt_answers WHERE attempt_id=? ORDER BY rowid",
+            "SELECT aa.id,aa.question_id,aa.selected_option_id,aa.question_text,aa.selected_answer,aa.correct_answer,aa.is_correct,aa.time_taken_seconds,aa.explanation FROM attempt_answers aa LEFT JOIN questions q ON q.id=aa.question_id WHERE aa.attempt_id=? ORDER BY COALESCE(q.order_index,2147483647),aa.id",
             (rs,row)->new AnswerRecord(rs.getString("id"),rs.getString("question_id"),rs.getString("selected_option_id"),rs.getString("question_text"),rs.getString("selected_answer"),rs.getString("correct_answer"),rs.getInt("is_correct")!=0,rs.getInt("time_taken_seconds"),rs.getString("explanation")),id);
         return new AttemptDetail(attempts.get(0),answers);
     }
@@ -280,7 +282,7 @@ public class AdminDashboardController {
     public ReelDetail reelDetail(@org.springframework.web.bind.annotation.PathVariable String id) {
         List<ReelSessionRecord> sessions=reelSessions(id);
         if(sessions.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Sessão Reel não encontrada");
-        List<ReelAnswerRecord> answers=jdbc.query("SELECT id,quiz_id,question_id,question_text,selected_answer,correct_answer,is_correct,combo_after,xp_awarded,time_taken_seconds,explanation,answered_at FROM reel_answers WHERE session_id=? ORDER BY rowid",
+        List<ReelAnswerRecord> answers=jdbc.query("SELECT id,quiz_id,question_id,question_text,selected_answer,correct_answer,is_correct,combo_after,xp_awarded,time_taken_seconds,explanation,answered_at FROM reel_answers WHERE session_id=? ORDER BY answered_at,id",
             (rs,row)->new ReelAnswerRecord(rs.getString("id"),rs.getString("quiz_id"),rs.getString("question_id"),rs.getString("question_text"),rs.getString("selected_answer"),rs.getString("correct_answer"),rs.getInt("is_correct")!=0,rs.getInt("combo_after"),rs.getInt("xp_awarded"),rs.getInt("time_taken_seconds"),rs.getString("explanation"),rs.getString("answered_at")),id);
         return new ReelDetail(sessions.get(0),answers);
     }
@@ -328,6 +330,28 @@ public class AdminDashboardController {
             rows.add(new DailyActivity(row.date(),actualRegistrations,row.answers(),row.correctAnswers(),row.incorrectAnswers()));
         }
         return rows;
+    }
+
+    private List<CategoryPerformance> categoryPerformance() {
+        LocalDate today=LocalDate.now(reportingZone);
+        DateRange period=new DateRange(dateRange(today.minusDays(6)).start(),dateRange(today).end());
+        return jdbc.query("""
+            SELECT categories.category,
+              COALESCE(SUM(CASE WHEN a.action IN ('QUIZ_ANSWER_CORRECT','REEL_ANSWER_CORRECT') THEN 1 ELSE 0 END),0) correct_answers,
+              COALESCE(SUM(CASE WHEN a.action IN ('QUIZ_ANSWER_INCORRECT','REEL_ANSWER_INCORRECT') THEN 1 ELSE 0 END),0) incorrect_answers
+            FROM (
+              SELECT name AS category FROM quiz_categories
+              UNION
+              SELECT DISTINCT category FROM quizzes WHERE category IS NOT NULL AND TRIM(category)<>''
+            ) AS categories
+            LEFT JOIN quizzes q ON q.category=categories.category
+            LEFT JOIN questions question ON question.quiz_id=q.id
+            LEFT JOIN audit_logs a ON a.resource_type='QUESTION' AND a.resource_id=question.id
+              AND a.action IN ('QUIZ_ANSWER_CORRECT','QUIZ_ANSWER_INCORRECT','REEL_ANSWER_CORRECT','REEL_ANSWER_INCORRECT')
+              AND a.created_at>=? AND a.created_at<?
+            GROUP BY categories.category
+            ORDER BY categories.category
+            """,(rs,row)->new CategoryPerformance(rs.getString("category"),rs.getLong("correct_answers"),rs.getLong("incorrect_answers")),period.start(),period.end());
     }
 }
 

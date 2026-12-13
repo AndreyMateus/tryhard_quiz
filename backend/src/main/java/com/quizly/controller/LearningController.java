@@ -76,7 +76,7 @@ public class LearningController {
               SELECT z.category,aa.is_correct,DATE(COALESCE(a.finished_at,a.started_at)) day FROM attempt_answers aa JOIN quiz_attempts a ON a.id=aa.attempt_id JOIN quizzes z ON z.id=a.quiz_id WHERE a.user_id=?
               UNION ALL
               SELECT z.category,ra.is_correct,DATE(ra.answered_at) day FROM reel_answers ra JOIN reel_sessions s ON s.id=ra.session_id JOIN quizzes z ON z.id=ra.quiz_id WHERE s.user_id=?
-            ) WHERE day>=?
+            ) AS learning_activity WHERE day>=?
             """,(rs,n)->new Object[]{rs.getString(1),rs.getInt(2)!=0,rs.getString(3)},userId,userId,LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(13).toString());
         Map<String,int[]> totals=new HashMap<>(); Map<String,int[]> activity=new HashMap<>();
         for(Object[] row:raw) { String cat=(String)row[0],date=(String)row[2]; boolean correct=(boolean)row[1]; int[] c=totals.computeIfAbsent(cat,k->new int[2]); c[0]++; if(correct)c[1]++; int[] d=activity.computeIfAbsent(date,k->new int[2]); d[0]++; if(correct)d[1]++; }

@@ -3,8 +3,8 @@ import { Check, Contrast, Palette } from 'lucide-react';
 
 export const themePresets = [
   { id: 'default', name: 'Default', colors: ['#fffaf6', '#e56d2f', '#201914'] },
-  { id: 'tryhard', name: 'TryHard Quiz', colors: ['#0b0b0d', '#e32636', '#f2b93b'] },
-  { id: 'quizly', name: 'Quizly', colors: ['#fffaf6', '#e56d2f', '#201914'] },
+  { id: 'tryhard', name: 'TryhardQuiz', colors: ['#0b0b0d', '#e32636', '#f2b93b'] },
+  { id: 'quizly', name: 'Clássico', colors: ['#fffaf6', '#e56d2f', '#201914'] },
   { id: 'cupcake', name: 'Cupcake', colors: ['#fff7f7', '#c96b89', '#30222a'] },
   { id: 'bumblebee', name: 'Bumblebee', colors: ['#fffbea', '#e6a900', '#2d2613'] },
   { id: 'emerald', name: 'Emerald', colors: ['#f4fbf8', '#0d8a6a', '#172a25'] },

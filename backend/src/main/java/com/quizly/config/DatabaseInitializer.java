@@ -32,6 +32,7 @@ public class DatabaseInitializer implements ApplicationRunner {
             legacyImporter.importIfNeeded();
             seedAdmin();
             seedQuizzesOnce();
+            seedQuizCategories();
             return;
         }
         jdbc.execute("PRAGMA foreign_keys=ON");
@@ -39,7 +40,7 @@ public class DatabaseInitializer implements ApplicationRunner {
         Integer schemaVersion=jdbc.queryForObject("SELECT COALESCE(MAX(version),0) FROM schema_migrations",Integer.class);
         if(schemaVersion==null || schemaVersion<1) {
             applyMigrationV1();
-            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(1,?)","Baseline do schema SQLite do Quizly");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(1,?)","Baseline do schema SQLite do TryhardQuiz");
             schemaVersion=1;
         }
         if(schemaVersion<2) {
@@ -131,7 +132,7 @@ public class DatabaseInitializer implements ApplicationRunner {
             schemaVersion=14;
         }
         if(schemaVersion<15) {
-            jdbc.execute("CREATE TABLE IF NOT EXISTS group_rooms (id TEXT PRIMARY KEY, access_code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, host_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, mode TEXT NOT NULL CHECK(mode IN ('QUIZ','TRAIL','REEL','TRYHARD')), quiz_ids TEXT NOT NULL DEFAULT '[]', categories TEXT NOT NULL DEFAULT '[]', question_limit INTEGER NOT NULL DEFAULT 10, status TEXT NOT NULL DEFAULT 'LOBBY' CHECK(status IN ('LOBBY','PLAYING','FINISHED')), question_number INTEGER NOT NULL DEFAULT 0, total_questions INTEGER NOT NULL DEFAULT 0, current_turn_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_rooms (id TEXT PRIMARY KEY, access_code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, host_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, mode TEXT NOT NULL CHECK(mode IN ('QUIZ','TRAIL','REEL','TRYHARD')), quiz_ids TEXT NOT NULL DEFAULT '[]', categories TEXT NOT NULL DEFAULT '[]', question_limit INTEGER NOT NULL DEFAULT 10, status TEXT NOT NULL DEFAULT 'LOBBY' CHECK(status IN ('LOBBY','PLAYING','FINISHED')), question_number INTEGER NOT NULL DEFAULT 0, total_questions INTEGER NOT NULL DEFAULT 0, current_turn_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, minimum_players INTEGER NOT NULL DEFAULT 2)");
             jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_players (room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, player_name TEXT NOT NULL, avatar_data_url TEXT, order_index INTEGER NOT NULL, score INTEGER NOT NULL DEFAULT 0, correct_count INTEGER NOT NULL DEFAULT 0, incorrect_count INTEGER NOT NULL DEFAULT 0, guardian_used INTEGER NOT NULL DEFAULT 0, seat_switch_used INTEGER NOT NULL DEFAULT 0, joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(room_id,user_id), UNIQUE(room_id,order_index))");
             jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_questions (room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, sequence_no INTEGER NOT NULL, quiz_id TEXT NOT NULL, question_id TEXT NOT NULL, answered_by TEXT REFERENCES users(id) ON DELETE SET NULL, answer_status TEXT CHECK(answer_status IN ('CORRECT','INCORRECT','PROTECTED')), selected_option_id TEXT, answered_at TEXT, PRIMARY KEY(room_id,sequence_no), UNIQUE(room_id,question_id))");
             jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_switch_requests (id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, requester_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, target_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','ACCEPTED','DECLINED')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -174,8 +175,28 @@ public class DatabaseInitializer implements ApplicationRunner {
             jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_messages_created ON group_room_messages(room_id,created_at,id)");
             jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(20,?)","Chat de texto persistente nas salas de aprendizagem");
         }
+        if(schemaVersion<21) {
+            jdbc.execute("CREATE TABLE IF NOT EXISTS forum_comments (id TEXT PRIMARY KEY, post_id TEXT NOT NULL REFERENCES forum_posts(id) ON DELETE CASCADE, parent_comment_id TEXT REFERENCES forum_comments(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, content TEXT NOT NULL CHECK(length(content) BETWEEN 2 AND 1000), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_forum_comments_post_created ON forum_comments(post_id,created_at,id)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_forum_comments_parent ON forum_comments(parent_comment_id)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(21,?)","Comentários e respostas encadeadas no fórum");
+        }
+        if(schemaVersion<22) {
+            jdbc.execute("CREATE TABLE IF NOT EXISTS quiz_categories (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(22,?)","Categorias de quizzes gerenciadas pela administração");
+        }
+        if(schemaVersion<23) {
+            ensureColumn("group_rooms","minimum_players","minimum_players INTEGER NOT NULL DEFAULT 2");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(23,?)","Quantidade mínima de participantes configurável em salas de aprendizagem");
+        }
+        if(schemaVersion<24) {
+            ensureColumn("group_room_messages","team_no","team_no INTEGER CHECK(team_no IN (1,2))");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_messages_channel ON group_room_messages(room_id,team_no,created_at,id)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(24,?)","Chats gerais e privados por equipe nas salas de aprendizagem");
+        }
         seedAdmin();
         seedQuizzesOnce();
+        seedQuizCategories();
     }
 
     private boolean isMySql() {
@@ -191,7 +212,22 @@ public class DatabaseInitializer implements ApplicationRunner {
         new ResourceDatabasePopulator(new ClassPathResource("schema-mysql.sql")).execute(jdbc.getDataSource());
         Integer activeColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_players' AND COLUMN_NAME='guardian_active'",Integer.class);
         if(activeColumn==null||activeColumn==0) jdbc.execute("ALTER TABLE group_room_players ADD COLUMN guardian_active TINYINT NOT NULL DEFAULT 0 AFTER guardian_used");
-        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(21,?)","Schema MySQL atual do Quizly com entidades e relacionamentos da plataforma");
+        Integer minimumPlayersColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_rooms' AND COLUMN_NAME='minimum_players'",Integer.class);
+        if(minimumPlayersColumn==null||minimumPlayersColumn==0) jdbc.execute("ALTER TABLE group_rooms ADD COLUMN minimum_players INT NOT NULL DEFAULT 2 AFTER competition_type");
+        Integer messageTeamColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_messages' AND COLUMN_NAME='team_no'",Integer.class);
+        if(messageTeamColumn==null||messageTeamColumn==0) jdbc.execute("ALTER TABLE group_room_messages ADD COLUMN team_no TINYINT NULL DEFAULT NULL AFTER content");
+        Integer channelIndex=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_messages' AND INDEX_NAME='idx_group_room_messages_channel'",Integer.class);
+        if(channelIndex==null||channelIndex==0) jdbc.execute("CREATE INDEX idx_group_room_messages_channel ON group_room_messages(room_id,team_no,created_at,id)");
+        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(23,?)","Quantidade mínima de participantes configurável em salas de aprendizagem");
+        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(24,?)","Chats gerais e privados por equipe nas salas de aprendizagem");
+    }
+
+    private void seedQuizCategories() {
+        List<String> categoryNames=jdbc.query("SELECT DISTINCT TRIM(category) FROM quizzes WHERE category IS NOT NULL AND TRIM(category)<>''",(rs,n)->rs.getString(1));
+        for(String name:categoryNames) {
+            Integer exists=jdbc.queryForObject("SELECT COUNT(*) FROM quiz_categories WHERE lower(name)=lower(?)",Integer.class,name);
+            if(exists==null||exists==0) jdbc.update("INSERT INTO quiz_categories(id,name,active) VALUES(?,?,1)",UUID.randomUUID().toString(),name);
+        }
     }
 
     /** Initial numbered migration. Existing databases are upgraded safely because every create is idempotent. */

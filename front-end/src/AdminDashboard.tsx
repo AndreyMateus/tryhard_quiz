@@ -1,5 +1,5 @@
 import { FormEvent, Fragment, useEffect, useState } from 'react';
-import { Activity, ArrowLeft, BarChart3, BookOpen, CheckCircle2, Clock3, Database, Flag, GraduationCap, ImagePlus, Save, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { Activity, ArrowLeft, BarChart3, BookOpen, CheckCircle2, Clock3, Database, Flag, Flame, GraduationCap, ImagePlus, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Save, Settings2, ShieldCheck, UserPlus, Users, Zap } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
@@ -8,6 +8,8 @@ import KnowledgeMap from './KnowledgeMap';
 import ProgressionTree from './ProgressionTree';
 import AdminMonitoring from './AdminMonitoring';
 import AdminQuizApprovals from './AdminQuizApprovals';
+import AdminQuizCategories from './AdminQuizCategories';
+import AdminInfoTooltip from './AdminInfoTooltip';
 
 type AdminUser = { id: string; name: string; email: string; role: string; experience: number; level: number; equippedBorder: string; equippedFont: string; quizzes: number; favorites: number; attempts: number; createdAt: string };
 type AdminPlayerProfile = { id: string; name: string; email: string; level: number; experience: number; avatarDataUrl: string | null; publicCoverDataUrl: string | null; publicBio: string; instagramUrl: string; youtubeUrl: string; twitchUrl: string; equippedBorder: string; equippedFont: string };
@@ -18,6 +20,7 @@ type FavoriteRecord = { userId: string; userName: string; userEmail: string; qui
 type ReelSessionRecord = { id: string; userId: string; userName: string; userEmail: string; status: string; categories: string; totalQuestions: number; correctCount: number; incorrectCount: number; bestCombo: number; totalExperience: number; startedAt: string; finishedAt: string | null };
 type AuditEntry = { id: string; actorId: string | null; actorName: string | null; actorEmail: string | null; actorRole: string; action: string; resourceType: string; resourceId: string | null; details: string; createdAt: string };
 type DailyActivity = { date: string; registrations: number; answers: number; correctAnswers: number; incorrectAnswers: number };
+type CategoryPerformance = { category: string; correctAnswers: number; incorrectAnswers: number };
 type AdminData = {
   users: number;
   admins: number;
@@ -36,6 +39,7 @@ type AdminData = {
   correctAnswersToday: number;
   incorrectAnswersToday: number;
   activityByDay?: DailyActivity[];
+  categoryPerformance?: CategoryPerformance[];
   userRecords: AdminUser[];
   attemptRecords: AdminAttempt[];
   quizRecords: AdminQuiz[];
@@ -49,6 +53,7 @@ type AdminData = {
   reelSessionRecords: ReelSessionRecord[];
 };
 type AdminSection = 'users' | 'favorites' | 'quizzes' | 'attempts' | 'reels' | 'audit';
+type AdminView = 'overview'|'management'|'accounts'|'quizzes'|'activity'|'audit';
 type AuditFilter = 'ALL' | 'ADMIN' | 'USER' | 'SYSTEM';
 const auditFilters: {id:AuditFilter;label:string}[] = [{id:'ALL',label:'Todos'},{id:'ADMIN',label:'Administradores'},{id:'USER',label:'Jogadores'},{id:'SYSTEM',label:'Sistema'}];
 type AdminPage<T> = { items: T[]; page: number; size: number; totalElements: number; totalPages: number };
@@ -78,7 +83,7 @@ const getActionClass = (action: string) => {
   return 'action-badge neutral';
 };
 
-export default function AdminDashboard({ onClose, onManageQuizzes, onManageReports, onDefaultCoverChanged }: { onClose: () => void; onManageQuizzes: () => void; onManageReports: () => void; onDefaultCoverChanged: (coverDataUrl: string | null) => void }) {
+export default function AdminDashboard({ onClose, onManageQuizzes, onManageReports, onDefaultCoverChanged, onCategoriesChanged }: { onClose: () => void; onManageQuizzes: () => void; onManageReports: () => void; onDefaultCoverChanged: (coverDataUrl: string | null) => void; onCategoriesChanged: () => void }) {
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState('');
   const [attemptDetail, setAttemptDetail] = useState<AttemptDetail | null>(null);
@@ -102,6 +107,8 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
   const [knowledgePlayerId, setKnowledgePlayerId] = useState<string | null>(null);
   const [progressionPlayerId, setProgressionPlayerId] = useState<string | null>(null);
   const [monitoringOpen, setMonitoringOpen] = useState(false);
+  const [activeView,setActiveView]=useState<AdminView>('overview');
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
 
   useEffect(() => {
     apiFetch('/api/admin/dashboard').then(async response => {
@@ -235,7 +242,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
   };
 
   const resetRanking = async (ranking: 'quizz100' | 'players') => {
-    const label = ranking === 'quizz100' ? 'Quizz100' : 'Top 100 de jogadores';
+    const label = ranking === 'quizz100' ? 'Top Quizzes' : 'Top 100 de jogadores';
     const confirmation=ranking==='players'?`Reiniciar ${label}? A temporada atual será arquivada permanentemente e uma nova temporada começará.`:`Reiniciar ${label}? O histórico de tentativas continuará salvo e o ranking contará apenas novos acessos.`;
     if (!window.confirm(confirmation)) return;
     setRankingBusy(ranking); setError(''); setSuccess('');
@@ -271,8 +278,16 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
     const formattedDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : item.date;
     return { ...item, formattedDate };
   });
+  const adminViews:{id:AdminView;label:string;Icon:typeof LayoutDashboard}[]=[
+    {id:'overview',label:'Visão geral',Icon:LayoutDashboard},
+    {id:'management',label:'Gestão da plataforma',Icon:Settings2},
+    {id:'accounts',label:'Contas e jogadores',Icon:Users},
+    {id:'quizzes',label:'Quizzes e favoritos',Icon:BookOpen},
+    {id:'activity',label:'Atividade e tentativas',Icon:Activity},
+    {id:'audit',label:'Auditoria',Icon:ShieldCheck}
+  ];
 
-  return <main id="main-content" tabIndex={-1} className="admin-dashboard-page">
+  return <main id="main-content" tabIndex={-1} className={'admin-dashboard-page'+(sidebarCollapsed?' sidebar-collapsed':'')}>
     <Breadcrumbs items={[{ label: 'Biblioteca', onSelect: onClose }, { label: 'Painel administrativo' }]} />
     <button className="back-link" type="button" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Voltar à biblioteca</button>
     <header className="admin-dashboard-heading"><div><span className="eyebrow"><ShieldCheck size={16} aria-hidden="true" /> VISÃO ADMINISTRATIVA</span><h1>Painel administrativo</h1><p>Visão consolidada de contas, quizzes, tentativas, métricas de hoje e registros de auditoria.</p></div><div className="admin-dashboard-actions"><button className="secondary-btn" type="button" aria-expanded={monitoringOpen} onClick={()=>setMonitoringOpen(current=>!current)}><Activity size={17} aria-hidden="true" /> {monitoringOpen?'Ocultar monitoramento':'Monitoramento da plataforma'}</button><button className="secondary-btn" type="button" onClick={onManageReports}><Flag size={17} aria-hidden="true" /> Analisar denúncias{data.openReports>0?` · ${data.openReports}`:''}</button><button className="primary-btn" type="button" onClick={onManageQuizzes}><BookOpen size={17} aria-hidden="true" /> Gerenciar quizzes</button></div></header>
@@ -281,21 +296,33 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
 
     {monitoringOpen&&<AdminMonitoring/>}
 
+    <div className={'admin-dashboard-layout '+(sidebarCollapsed?'sidebar-collapsed':'')}>
+    <aside className="admin-sidebar">
+      <div className="admin-sidebar-brand"><span className="admin-sidebar-mark"><ShieldCheck size={19}/></span>{!sidebarCollapsed&&<strong>Administração</strong>}<button type="button" className="admin-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} aria-label={sidebarCollapsed?'Expandir menu administrativo':'Recolher menu administrativo'} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed?'Expandir menu':'Recolher menu'}>{sidebarCollapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button></div>
+      <nav aria-label="Seções do painel administrativo">{adminViews.map(({id,label,Icon})=><button key={id} type="button" className={activeView===id?'active':''} aria-current={activeView===id?'page':undefined} title={sidebarCollapsed?label:undefined} onClick={()=>setActiveView(id)}><Icon size={18} aria-hidden="true"/><span>{!sidebarCollapsed&&label}</span></button>)}</nav>
+      {!sidebarCollapsed&&<div className="admin-sidebar-footer"><span>Área segura</span><small>Painel administrativo</small></div>}
+    </aside>
+    <div className="admin-dashboard-content">
+
+    <div hidden={activeView!=='management'}>
     <section className="admin-data-section admin-ranking-tools" aria-labelledby="admin-ranking-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">FERRAMENTAS DE MODERAÇÃO</span><h2 id="admin-ranking-heading">Rankings públicos</h2></div></div>
-      <p>Reinicie a contagem do Quizz100 ou encerre a temporada atual do Top 100. Cada temporada de jogadores é arquivada permanentemente e pode ser consultada no seletor do ranking; nenhuma sessão ou tentativa é apagada.</p>
-      <div className="admin-ranking-actions"><button className="secondary-btn" type="button" disabled={!!rankingBusy} onClick={() => void resetRanking('quizz100')}>{rankingBusy === 'quizz100' ? 'Reiniciando…' : 'Reiniciar Quizz100'}</button><button className="secondary-btn" type="button" disabled={!!rankingBusy} onClick={() => void resetRanking('players')}>{rankingBusy === 'players' ? 'Reiniciando…' : 'Reiniciar Top 100 de jogadores'}</button></div>
+      <div className="admin-section-heading"><div><span className="eyebrow">FERRAMENTAS DE MODERAÇÃO</span><h2 id="admin-ranking-heading">Rankings públicos<AdminInfoTooltip text="Reiniciar Top Quizzes zera a contagem de acessos. Encerrar o Top 100 de jogadores arquiva a temporada para consulta histórica; tentativas e sessões não são apagadas." /></h2></div></div>
+      <p>Reinicie a contagem de Top Quizzes ou encerre a temporada atual do Top 100. Cada temporada de jogadores é arquivada permanentemente e pode ser consultada no seletor do ranking; nenhuma sessão ou tentativa é apagada.</p>
+      <div className="admin-ranking-actions"><button className="secondary-btn" type="button" disabled={!!rankingBusy} onClick={() => void resetRanking('quizz100')}>{rankingBusy === 'quizz100' ? 'Reiniciando…' : 'Reiniciar Top Quizzes'}</button><button className="secondary-btn" type="button" disabled={!!rankingBusy} onClick={() => void resetRanking('players')}>{rankingBusy === 'players' ? 'Reiniciando…' : 'Reiniciar Top 100 de jogadores'}</button></div>
     </section>
 
     <AdminQuizCoverSettings onChanged={onDefaultCoverChanged} />
     <AdminQuizApprovals />
+    <AdminQuizCategories onChanged={onCategoriesChanged} />
+    </div>
 
+    <div hidden={activeView!=='overview'}>
     <section className="admin-overview grid grid-cols-2 gap-3 xl:grid-cols-5" aria-label="Indicadores gerais">
-      <article><span aria-hidden="true"><Users size={20} /></span><div><strong>{data.users}</strong><small>contas · {data.admins} admins</small></div></article>
-      <article><span aria-hidden="true"><BookOpen size={20} /></span><div><strong>{data.quizzes}</strong><small>quizzes · {data.publishedQuizzes} publicados</small></div></article>
-      <article><span aria-hidden="true"><GraduationCap size={20} /></span><div><strong>{data.completedAttempts}/{data.attempts}</strong><small>tentativas concluídas</small></div></article>
-      <article><span aria-hidden="true"><Database size={20} /></span><div><strong>{data.totalExperience.toLocaleString('pt-BR')} XP</strong><small>{data.auditEvents} eventos registrados</small></div></article>
-      <article className="admin-reports-overview"><span aria-hidden="true"><Flag size={20} /></span><div><strong>{data.openReports}</strong><small>denúncias abertas · {data.reports} no total</small></div><button type="button" onClick={onManageReports}>Abrir fila de denúncias</button></article>
+      <article><span aria-hidden="true"><Users size={20} /></span><div><strong>{data.users}</strong><small>contas · {data.admins} admins<AdminInfoTooltip text="Contas cadastradas inclui todos os perfis existentes. A quantidade de admins indica quantas dessas contas têm privilégios administrativos." /></small></div></article>
+      <article><span aria-hidden="true"><BookOpen size={20} /></span><div><strong>{data.quizzes}</strong><small>quizzes · {data.publishedQuizzes} publicados<AdminInfoTooltip text="Quizzes inclui os registros do catálogo. Publicados são os que estão disponíveis para os jogadores; itens pendentes ou arquivados não entram nessa contagem." /></small></div></article>
+      <article><span aria-hidden="true"><GraduationCap size={20} /></span><div><strong>{data.completedAttempts}/{data.attempts}</strong><small>tentativas concluídas<AdminInfoTooltip text="Mostra tentativas concluídas sobre todas as tentativas iniciadas, inclusive as ainda em andamento." /></small></div></article>
+      <article><span aria-hidden="true"><Database size={20} /></span><div><strong>{data.totalExperience.toLocaleString('pt-BR')} XP</strong><small>{data.auditEvents} eventos registrados<AdminInfoTooltip text="XP é a soma da experiência dos jogadores. Eventos são as ações registradas no log de auditoria." /></small></div></article>
+      <article className="admin-reports-overview"><span aria-hidden="true"><Flag size={20} /></span><div><strong>{data.openReports}</strong><small>denúncias abertas · {data.reports} no total<AdminInfoTooltip text="Abertas aguardam análise administrativa. O total também inclui denúncias resolvidas ou descartadas." /></small></div><button type="button" onClick={onManageReports}>Abrir fila de denúncias</button></article>
     </section>
 
     <section className="admin-today-kpis grid grid-cols-1 md:grid-cols-3 gap-3" aria-label="Atividade registrada hoje">
@@ -303,7 +330,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
         <span className="info-stat-icon" aria-hidden="true"><UserPlus size={24} /></span>
         <div className="info-stat-content">
           <strong className="info-stat-number">+{data.registeredToday}</strong>
-          <span className="info-stat-label">Cadastros hoje</span>
+          <span className="info-stat-label">Cadastros hoje<AdminInfoTooltip text="Contas criadas na data de hoje, usando o fuso horário de São Paulo." /></span>
           <small className="info-stat-sub">Novos usuários na plataforma</small>
         </div>
       </article>
@@ -311,7 +338,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
         <span className="info-stat-icon" aria-hidden="true"><Activity size={24} /></span>
         <div className="info-stat-content">
           <strong className="info-stat-number">{data.usersAnsweredToday}</strong>
-          <span className="info-stat-label">Usuários ativos hoje</span>
+          <span className="info-stat-label">Usuários ativos hoje<AdminInfoTooltip text="Pessoas distintas que registraram ao menos uma resposta em quiz ou Reel hoje." /></span>
           <small className="info-stat-sub">Responderam pelo menos um quiz ou reel</small>
         </div>
       </article>
@@ -319,7 +346,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
         <span className="info-stat-icon" aria-hidden="true"><CheckCircle2 size={24} /></span>
         <div className="info-stat-content">
           <strong className="info-stat-number">{data.answersToday}</strong>
-          <span className="info-stat-label">Respostas registradas hoje</span>
+          <span className="info-stat-label">Respostas registradas hoje<AdminInfoTooltip text="Total de respostas enviadas em quizzes e no modo Reel hoje. A linha inferior separa acertos e erros." /></span>
           <small className="info-stat-sub">{data.correctAnswersToday} acertos · {data.incorrectAnswersToday} erros</small>
         </div>
       </article>
@@ -332,7 +359,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
         </div>
         <div className="admin-charts-grid grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="admin-chart-box">
-            <h3>Atividade diária (últimos 7 dias)</h3>
+            <h3>Atividade diária (últimos 7 dias)<AdminInfoTooltip text="Cada barra representa respostas enviadas e novos cadastros em um dia do período exibido." /></h3>
             <p className="chart-subtext">Volume de respostas de quizzes e novos cadastros</p>
             <div className="chart-wrapper">
               <ResponsiveContainer width="100%" height={260}>
@@ -349,36 +376,40 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
             </div>
           </div>
           <div className="admin-chart-box">
-            <h3>Assertividade das respostas (últimos 7 dias)</h3>
-            <p className="chart-subtext">Acertos vs erros no catálogo e no modo Reel</p>
-            <div className="chart-wrapper">
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={formattedDailyActivity} margin={{ top: 12, right: 12, left: -20, bottom: 0 }}>
+            <h3>Assertividade por categoria (últimos 7 dias)<AdminInfoTooltip text="Compara respostas corretas e incorretas por categoria. Os dados somam quizzes e modo Reel; categorias sem respostas também aparecem com zero." /></h3>
+            <p className="chart-subtext">Acertos e erros por matéria/categoria no catálogo e no modo Reel</p>
+            {(data.categoryPerformance??[]).length ? <div className="chart-wrapper category-chart-wrapper">
+              <ResponsiveContainer width="100%" height={Math.max(260,(data.categoryPerformance??[]).length*40)}>
+                <BarChart data={data.categoryPerformance} layout="vertical" margin={{ top: 8, right: 18, left: 4, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="formattedDate" fontSize={12} tickLine={false} />
-                  <YAxis fontSize={12} tickLine={false} allowDecimals={false} />
+                  <XAxis type="number" fontSize={12} tickLine={false} allowDecimals={false} />
+                  <YAxis type="category" dataKey="category" width={145} interval={0} fontSize={12} tickLine={false} />
                   <Tooltip contentStyle={{ backgroundColor: 'var(--paper)', borderRadius: '8px', border: '1px solid var(--line)', color: 'var(--ink)' }} />
                   <Legend />
                   <Bar dataKey="correctAnswers" name="Acertos" fill="#16a34a" stackId="a" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="incorrectAnswers" name="Erros" fill="#dc2626" stackId="a" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="incorrectAnswers" name="Erros" fill="#dc2626" stackId="a" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </div> : <p className="empty-inline">Cadastre categorias para visualizar a assertividade por matéria.</p>}
           </div>
         </div>
       </section>
     )}
+    </div>
 
-    <nav className="admin-data-nav" aria-label="Seções de dados administrativos">
-      <a href="#admin-users">Contas</a><a href="#admin-favorites">Favoritos</a><a href="#admin-quizzes">Quizzes</a><a href="#admin-attempts">Tentativas</a><a href="#admin-reels">Reels</a><a href="#admin-audit">Auditoria</a>
-    </nav>
-
+    <div hidden={activeView!=='accounts'}>
+    <section className="admin-workspace-kpis" aria-label="Resumo de contas e jogadores">
+      <article><span className="admin-workspace-kpi-icon"><Users size={19}/></span><div><small>Contas cadastradas<AdminInfoTooltip text="Total de contas registradas na plataforma, incluindo jogadores e administradores." /></small><strong>{data.users.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><GraduationCap size={19}/></span><div><small>Jogadores<AdminInfoTooltip text="Contas cadastradas que não têm o cargo de administrador." /></small><strong>{Math.max(0,data.users-data.admins).toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><ShieldCheck size={19}/></span><div><small>Administradores<AdminInfoTooltip text="Contas que podem acessar funções administrativas." /></small><strong>{data.admins.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><Zap size={19}/></span><div><small>XP distribuído<AdminInfoTooltip text="Experiência acumulada por todas as contas da plataforma." /></small><strong>{data.totalExperience.toLocaleString('pt-BR')}</strong></div></article>
+    </section>
     <section className="admin-data-section" id="admin-users" aria-labelledby="admin-users-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">ACESSO E PROGRESSO</span><h2 id="admin-users-heading">Contas cadastradas <span className="table-count">{data.users}</span></h2></div>
+      <div className="admin-section-heading"><div><span className="eyebrow">ACESSO E PROGRESSO</span><h2 id="admin-users-heading">Contas cadastradas <span className="table-count">{data.users}</span><AdminInfoTooltip text="Lista de jogadores e administradores. Nível e XP representam a progressão; quizzes, favoritos e tentativas são contagens por usuário." /></h2></div>
         <form className="admin-player-search" role="search" onSubmit={event => void searchPlayers(event)}><label className="visually-hidden" htmlFor="admin-player-search-input">Pesquisar jogador por nome ou e-mail</label><input id="admin-player-search-input" type="search" placeholder="Nome ou e-mail do jogador" value={userSearch} onChange={event => setUserSearch(event.target.value)} /><button className="table-action" type="submit" disabled={searchingUsers}>{searchingUsers ? 'Buscando…' : 'Pesquisar'}</button>{userSearchResults && <button className="table-action" type="button" onClick={() => { setUserSearch(''); setUserSearchResults(null); }}>Limpar</button>}</form>
       </div>
       {userSearchResults && <p className="admin-search-count" role="status">{userSearchResults.length} resultado(s){userSearchResults.length === 50 ? ' · exibindo os primeiros 50' : ''}</p>}
-      <div className="table-scroll"><table><caption className="visually-hidden">Todas as contas cadastradas e sua progressão</caption><thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cargo</th><th scope="col">Nível</th><th scope="col">XP</th><th scope="col">Quizzes · favoritos · tentativas</th><th scope="col">Itens equipados</th><th scope="col">Cadastro</th><th scope="col">Perfil</th></tr></thead><tbody>
+      <div className="table-scroll"><table><caption className="visually-hidden">Todas as contas cadastradas e sua progressão</caption><thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cargo<AdminInfoTooltip text="Permissão da conta na plataforma: jogador ou administrador." /></th><th scope="col">Nível<AdminInfoTooltip text="Nível atual calculado a partir da experiência do jogador. Pode ser ajustado nesta área." /></th><th scope="col">XP<AdminInfoTooltip text="Pontos de experiência acumulados pelo jogador." /></th><th scope="col">Quizzes · favoritos · tentativas<AdminInfoTooltip text="Contagens de quizzes criados, quizzes salvos como favoritos e tentativas iniciadas pelo usuário." /></th><th scope="col">Itens equipados<AdminInfoTooltip text="Borda e fonte escolhidas para personalizar o perfil do jogador." /></th><th scope="col">Cadastro<AdminInfoTooltip text="Data e hora em que a conta foi criada." /></th><th scope="col">Perfil</th></tr></thead><tbody>
         {(userSearchResults ?? data.userRecords).map(user => <tr key={user.id}><th scope="row">{user.name}</th><td>{user.email}</td><td><span className={'role-pill ' + (user.role === 'ADMIN' ? 'admin' : '')}>{user.role}</span></td><td>{user.level}</td><td>{user.experience.toLocaleString('pt-BR')}</td><td>{user.quizzes} · {user.favorites} · {user.attempts}</td><td>{user.equippedBorder} · {user.equippedFont}</td><td>{formatDate(user.createdAt)}</td><td><div className="admin-player-row-actions"><button className="table-action" type="button" onClick={() => void editPlayer(user.id)}>{playerLoading === user.id ? 'Abrindo…' : playerProfile?.id === user.id ? 'Editando' : 'Editar'}</button><button className="table-action" type="button" onClick={() => { setProgressionPlayerId(null); setKnowledgePlayerId(user.id); }}>Domínio</button><button className="table-action" type="button" onClick={() => { setKnowledgePlayerId(null); setProgressionPlayerId(user.id); }}>Árvore</button></div></td></tr>)}
       </tbody></table></div>
       {!userSearchResults && pagination('users', data.users)}
@@ -403,27 +434,42 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
         <button className="primary-btn" type="submit" disabled={playerSaving}><Save size={16} aria-hidden="true" /> {playerSaving ? 'Salvando…' : 'Salvar perfil'}</button>
       </form>}
     </section>
+    </div>
 
+    <div hidden={activeView!=='quizzes'}>
+    <section className="admin-workspace-kpis" aria-label="Resumo de quizzes e favoritos">
+      <article><span className="admin-workspace-kpi-icon"><BookOpen size={19}/></span><div><small>Quizzes no catálogo<AdminInfoTooltip text="Quantidade total de quizzes cadastrados, incluindo conteúdos aguardando aprovação ou arquivados." /></small><strong>{data.quizzes.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><CheckCircle2 size={19}/></span><div><small>Quizzes publicados<AdminInfoTooltip text="Quizzes disponíveis para os jogadores na biblioteca." /></small><strong>{data.publishedQuizzes.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><Flag size={19}/></span><div><small>Favoritos salvos<AdminInfoTooltip text="Total de relações entre jogadores e quizzes marcados como favoritos." /></small><strong>{data.favorites.toLocaleString('pt-BR')}</strong></div></article>
+    </section>
     <section className="admin-data-section" id="admin-favorites" aria-labelledby="admin-favorites-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">PREFERÊNCIAS DOS USUÁRIOS</span><h2 id="admin-favorites-heading">Favoritos salvos <span className="table-count">{data.favorites}</span></h2></div></div>
-      <div className="table-scroll"><table><caption className="visually-hidden">Todos os quizzes favoritados por usuários</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">E-mail</th><th scope="col">Quiz</th><th scope="col">Salvo em</th></tr></thead><tbody>
+      <div className="admin-section-heading"><div><span className="eyebrow">PREFERÊNCIAS DOS USUÁRIOS</span><h2 id="admin-favorites-heading">Favoritos salvos <span className="table-count">{data.favorites}</span><AdminInfoTooltip text="Relação de quizzes que os jogadores marcaram como favoritos, com a data em que cada item foi salvo." /></h2></div></div>
+      <div className="table-scroll"><table><caption className="visually-hidden">Todos os quizzes favoritados por usuários</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">E-mail</th><th scope="col">Quiz</th><th scope="col">Salvo em<AdminInfoTooltip text="Data e hora em que o jogador adicionou o quiz aos favoritos." /></th></tr></thead><tbody>
         {data.favoriteRecords.map((favorite, index) => <tr key={favorite.userId + '-' + favorite.quizId + '-' + index}><th scope="row">{favorite.userName}</th><td>{favorite.userEmail}</td><td>{favorite.quizTitle}</td><td>{formatDate(favorite.createdAt)}</td></tr>)}
       </tbody></table></div>
       {pagination('favorites', data.favorites)}
     </section>
 
     <section className="admin-data-section" id="admin-quizzes" aria-labelledby="admin-quizzes-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">CATÁLOGO E AUTORIA</span><h2 id="admin-quizzes-heading">Todos os quizzes <span className="table-count">{data.quizzes}</span></h2></div></div>
-      <div className="table-scroll"><table><caption className="visually-hidden">Quizzes publicados e arquivados</caption><thead><tr><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Dificuldade</th><th scope="col">Autor</th><th scope="col">Perguntas</th><th scope="col">Estado</th><th scope="col">Criação</th><th scope="col">Conteúdo</th></tr></thead><tbody>
+      <div className="admin-section-heading"><div><span className="eyebrow">CATÁLOGO E AUTORIA</span><h2 id="admin-quizzes-heading">Todos os quizzes <span className="table-count">{data.quizzes}</span><AdminInfoTooltip text="Inclui quizzes do catálogo com autor, categoria, dificuldade, estado de publicação e data de criação. Abra Perguntas para conferir conteúdo e alternativas." /></h2></div></div>
+      <div className="table-scroll"><table><caption className="visually-hidden">Quizzes publicados e arquivados</caption><thead><tr><th scope="col">Título</th><th scope="col">Categoria<AdminInfoTooltip text="Tema do catálogo associado ao quiz." /></th><th scope="col">Dificuldade<AdminInfoTooltip text="Classificação de dificuldade definida para o quiz." /></th><th scope="col">Autor</th><th scope="col">Perguntas<AdminInfoTooltip text="Quantidade de questões cadastradas no quiz." /></th><th scope="col">Estado<AdminInfoTooltip text="Indica se o quiz está publicado, aguardando aprovação, recusado ou arquivado." /></th><th scope="col">Criação<AdminInfoTooltip text="Data e hora em que o quiz foi cadastrado." /></th><th scope="col">Conteúdo</th></tr></thead><tbody>
         {data.quizRecords.map(quiz => <Fragment key={quiz.id}><tr><th scope="row">{quiz.title}</th><td>{quiz.category}</td><td>{quiz.difficulty}</td><td>{quiz.authorName ?? 'Quiz de catálogo'}</td><td>{quiz.questionCount}</td><td><span className={'role-pill ' + (quiz.approvalStatus==='PENDING'?'pending':quiz.approvalStatus==='REJECTED'?'archived':quiz.published?'':'archived')}>{quiz.approvalStatus==='PENDING'?'Aguardando aprovação':quiz.approvalStatus==='REJECTED'?'Recusado':quiz.published?'Publicado':'Arquivado'}</span></td><td>{formatDate(quiz.createdAt)}</td><td><button className="table-action" type="button" aria-expanded={quizDetail?.id === quiz.id} onClick={() => void toggleQuizDetail(quiz.id)}>{quizDetailLoading === quiz.id ? 'Abrindo…' : quizDetail?.id === quiz.id ? 'Fechar' : 'Perguntas'}</button></td></tr>
           {quizDetail?.id === quiz.id && <tr><td colSpan={8}><section className="answer-detail" aria-label={'Conteúdo do quiz ' + quiz.title}><h3>{quizDetail.title}</h3><p>{quizDetail.description}</p><ol>{quizDetail.questions.map((question, index) => <li key={question.id}><strong>{index + 1}. {question.text}</strong><ul>{question.options.map(option => <li key={option.id}>{option.text}{option.correct ? ' · Resposta correta' : ''}</li>)}</ul>{question.explanation && <small>{question.explanation}</small>}</li>)}</ol></section></td></tr>}</Fragment>)}
       </tbody></table></div>
       {pagination('quizzes', data.quizzes)}
     </section>
+    </div>
 
+    <div hidden={activeView!=='activity'}>
+    <section className="admin-workspace-kpis" aria-label="Resumo de atividades e tentativas">
+      <article><span className="admin-workspace-kpi-icon"><Activity size={19}/></span><div><small>Tentativas iniciadas<AdminInfoTooltip text="Número de tentativas de quiz registradas, incluindo as que ainda não foram concluídas." /></small><strong>{data.attempts.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><CheckCircle2 size={19}/></span><div><small>Concluídas<AdminInfoTooltip text="Tentativas finalizadas com resultado registrado." /></small><strong>{data.completedAttempts.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><Clock3 size={19}/></span><div><small>Em andamento<AdminInfoTooltip text="Tentativas iniciadas que ainda não têm conclusão registrada." /></small><strong>{Math.max(0,data.attempts-data.completedAttempts).toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><Flame size={19}/></span><div><small>Sessões Reel<AdminInfoTooltip text="Sessões iniciadas no modo Reel. As respostas e os resultados ficam disponíveis na seção abaixo." /></small><strong>{data.reelSessions.toLocaleString('pt-BR')}</strong></div></article>
+    </section>
     <section className="admin-data-section" id="admin-attempts" aria-labelledby="admin-attempts-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">RESULTADOS DE APRENDIZAGEM</span><h2 id="admin-attempts-heading">Todas as tentativas <span className="table-count">{data.attempts}</span></h2></div></div>
-      <div className="table-scroll"><table><caption className="visually-hidden">Tentativas dos usuários e visitantes</caption><thead><tr><th scope="col">Quiz</th><th scope="col">Pessoa</th><th scope="col">Resultado</th><th scope="col">Tempo</th><th scope="col">Início</th><th scope="col">Conclusão</th><th scope="col">Dados</th></tr></thead><tbody>
+      <div className="admin-section-heading"><div><span className="eyebrow">RESULTADOS DE APRENDIZAGEM</span><h2 id="admin-attempts-heading">Todas as tentativas <span className="table-count">{data.attempts}</span><AdminInfoTooltip text="Cada registro corresponde a uma tentativa iniciada. Resultado mostra acertos sobre total e pontos; tentativas sem conclusão aparecem como Em andamento." /></h2></div></div>
+      <div className="table-scroll"><table><caption className="visually-hidden">Tentativas dos usuários e visitantes</caption><thead><tr><th scope="col">Quiz</th><th scope="col">Pessoa</th><th scope="col">Resultado<AdminInfoTooltip text="Acertos sobre total de questões e pontuação obtida. Em andamento indica que a tentativa não foi finalizada." /></th><th scope="col">Tempo<AdminInfoTooltip text="Tempo total registrado para a tentativa, em segundos." /></th><th scope="col">Início<AdminInfoTooltip text="Data e hora em que a tentativa começou." /></th><th scope="col">Conclusão<AdminInfoTooltip text="Data e hora em que o jogador finalizou. Vazio significa que ainda está em andamento." /></th><th scope="col">Dados</th></tr></thead><tbody>
         {data.attemptRecords.map(attempt => <Fragment key={attempt.id}><tr><th scope="row">{attempt.quizTitle}</th><td>{attempt.userName ? <>{attempt.userName}<small className="table-subtext">{attempt.userEmail}</small></> : 'Visitante'}</td><td>{attempt.finishedAt ? attempt.correctCount + '/' + attempt.totalQuestions + ' · ' + attempt.score + ' pts' : 'Em andamento'}</td><td><span><Clock3 size={14} aria-hidden="true" /> {attempt.timeSpentSeconds} s</span></td><td>{formatDate(attempt.startedAt)}</td><td>{formatDate(attempt.finishedAt)}</td><td><button className="table-action" type="button" onClick={() => void toggleAttemptDetail(attempt.id)}>{detailLoading === attempt.id ? 'Abrindo…' : attemptDetail?.attempt.id === attempt.id ? 'Fechar' : 'Respostas'}</button></td></tr>
           {attemptDetail?.attempt.id === attempt.id && <tr><td colSpan={7}><section className="answer-detail" aria-label={'Respostas da tentativa de ' + attempt.quizTitle}><h3>Respostas e correção</h3>{attemptDetail.answers.length ? <ol>{attemptDetail.answers.map(answer => <li key={answer.id}><strong>{answer.question}</strong><span>Sua resposta: {answer.selectedAnswer ?? 'Sem resposta'} · Correta: {answer.correctAnswer}</span>{answer.explanation && <small>{answer.explanation}</small>}</li>)}</ol> : <p>Esta tentativa ainda não tem respostas concluídas.</p>}</section></td></tr>}</Fragment>)}
       </tbody></table></div>
@@ -431,23 +477,30 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
     </section>
 
     <section className="admin-data-section" id="admin-reels" aria-labelledby="admin-reels-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">SEQUÊNCIAS INFINITAS</span><h2 id="admin-reels-heading">Modo Reel <span className="table-count">{data.reelSessions}</span></h2></div></div>
+      <div className="admin-section-heading"><div><span className="eyebrow">SEQUÊNCIAS INFINITAS</span><h2 id="admin-reels-heading">Modo Reel <span className="table-count">{data.reelSessions}</span><AdminInfoTooltip text="Sessões do modo Reel e respostas acumuladas. Combo máximo é a maior sequência de acertos; XP é a experiência concedida nesse modo." /></h2></div></div>
       <div className="reel-admin-stats" aria-label="Indicadores do modo Reel"><article><strong>{data.reelAnswered}</strong><span>respostas</span></article><article><strong>{data.reelCorrect}</strong><span>acertos</span></article><article><strong>{data.reelIncorrect}</strong><span>erros</span></article><article><strong>{data.reelExperience.toLocaleString('pt-BR')} XP</strong><span>XP concedidos no Reel</span></article></div>
-      <div className="table-scroll"><table><caption className="visually-hidden">Sessões Reel de todos os usuários</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">Categorias</th><th scope="col">Respostas</th><th scope="col">Acertos · erros</th><th scope="col">Combo máximo</th><th scope="col">XP</th><th scope="col">Início</th><th scope="col">Estado</th><th scope="col">Detalhes</th></tr></thead><tbody>
+      <div className="table-scroll"><table><caption className="visually-hidden">Sessões Reel de todos os usuários</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">Categorias<AdminInfoTooltip text="Categorias de quizzes incluídas na sessão Reel." /></th><th scope="col">Respostas<AdminInfoTooltip text="Número de questões respondidas durante a sessão." /></th><th scope="col">Acertos · erros<AdminInfoTooltip text="Contagem de respostas corretas e incorretas na sessão." /></th><th scope="col">Combo máximo<AdminInfoTooltip text="Maior sequência consecutiva de acertos registrada na sessão." /></th><th scope="col">XP<AdminInfoTooltip text="Experiência concedida ao jogador nesta sessão Reel." /></th><th scope="col">Início</th><th scope="col">Estado<AdminInfoTooltip text="Indica se a sessão foi encerrada ou ainda está em andamento." /></th><th scope="col">Detalhes</th></tr></thead><tbody>
         {data.reelSessionRecords.map(reel => <Fragment key={reel.id}><tr><th scope="row">{reel.userName}<small className="table-subtext">{reel.userEmail}</small></th><td>{reel.categories || '—'}</td><td>{reel.totalQuestions}</td><td>{reel.correctCount} · {reel.incorrectCount}</td><td>{reel.bestCombo}x</td><td>{reel.totalExperience}</td><td>{formatDate(reel.startedAt)}</td><td><span className={'role-pill ' + (reel.status==='FINISHED'?'':'archived')}>{reel.status==='FINISHED'?'Encerrado':'Em andamento'}</span></td><td><button className="table-action" type="button" aria-expanded={reelDetail?.session.id===reel.id} onClick={() => void toggleReelDetail(reel.id)}>{reelDetailLoading===reel.id?'Abrindo…':reelDetail?.session.id===reel.id?'Fechar':'Respostas'}</button></td></tr>
           {reelDetail?.session.id===reel.id && <tr><td colSpan={9}><section className="answer-detail" aria-label={'Respostas da sessão Reel de '+reel.userName}><h3>Respostas da sequência</h3>{reelDetail.answers.length?<ol>{reelDetail.answers.map(answer=><li key={answer.id}><strong>{answer.question}</strong><span>{answer.correct?'Acerto':'Erro'} · resposta: {answer.selectedAnswer??'Sem resposta'} · correta: {answer.correctAnswer}</span><small>Combo {answer.comboAfter}x · +{answer.experienceGained} XP · {answer.timeTakenSeconds}s{answer.explanation?' · '+answer.explanation:''}</small></li>)}</ol>:<p>Nenhuma resposta registrada nesta sessão.</p>}</section></td></tr>}</Fragment>)}
       </tbody></table></div>
       {pagination('reels', data.reelSessions)}
       {!data.reelSessionRecords.length && <p className="empty-inline">As sessões Reel dos usuários aparecerão aqui.</p>}
     </section>
+    </div>
 
+    <div hidden={activeView!=='audit'}>
+    <section className="admin-workspace-kpis" aria-label="Resumo do log de auditoria">
+      <article><span className="admin-workspace-kpi-icon"><ShieldCheck size={19}/></span><div><small>Eventos registrados<AdminInfoTooltip text="Quantidade total de ações presentes no log de auditoria." /></small><strong>{data.auditEvents.toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><Activity size={19}/></span><div><small>Eventos no filtro atual<AdminInfoTooltip text="Quantidade de eventos que correspondem à aba de origem selecionada." /></small><strong>{(auditTotal??data.auditEvents).toLocaleString('pt-BR')}</strong></div></article>
+      <article><span className="admin-workspace-kpi-icon"><Database size={19}/></span><div><small>Registros nesta página<AdminInfoTooltip text="Quantidade de linhas exibidas nesta página da tabela. Use a paginação para consultar os demais eventos." /></small><strong>{data.auditEventsAll.length.toLocaleString('pt-BR')}</strong></div></article>
+    </section>
     <section className="admin-data-section" id="admin-audit" aria-labelledby="admin-audit-heading">
-      <div className="admin-section-heading"><div><span className="eyebrow">RASTREABILIDADE</span><h2 id="admin-audit-heading">Log de auditoria <span className="table-count">{auditTotal??data.auditEvents}</span></h2></div></div>
+      <div className="admin-section-heading"><div><span className="eyebrow">RASTREABILIDADE</span><h2 id="admin-audit-heading">Log de auditoria <span className="table-count">{auditTotal??data.auditEvents}</span><AdminInfoTooltip text="Registro cronológico de ações feitas por administradores, jogadores e pelo sistema. Os filtros dividem os eventos por origem; detalhes complementam a ação registrada." /></h2></div></div>
       <div className="audit-tabs" role="tablist" aria-label="Filtrar eventos de auditoria">
         {auditFilters.map((tab,index)=><button key={tab.id} id={`audit-tab-${tab.id.toLowerCase()}`} type="button" role="tab" aria-selected={auditFilter===tab.id} aria-controls="admin-audit-table-panel" tabIndex={auditFilter===tab.id?0:-1} className={auditFilter===tab.id?'active':''} disabled={loadingPage==='audit'} onClick={()=>selectAuditFilter(tab.id)} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const nextIndex=event.key==='Home'?0:event.key==='End'?auditFilters.length-1:(index+(event.key==='ArrowRight'?1:-1)+auditFilters.length)%auditFilters.length;const next=auditFilters[nextIndex];event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#audit-tab-${next.id.toLowerCase()}`)?.focus();selectAuditFilter(next.id);}}>{tab.label}</button>)}
       </div>
       <div id="admin-audit-table-panel" role="tabpanel" aria-labelledby={`audit-tab-${auditFilter.toLowerCase()}`} tabIndex={0}>
-        <div className="table-scroll"><table><caption className="visually-hidden">Registro de ações de todas as contas</caption><thead><tr><th scope="col">Data</th><th scope="col">Ator</th><th scope="col">Cargo</th><th scope="col">Ação</th><th scope="col">Recurso</th><th scope="col">Detalhes</th></tr></thead><tbody>
+        <div className="table-scroll"><table><caption className="visually-hidden">Registro de ações de todas as contas</caption><thead><tr><th scope="col">Data<AdminInfoTooltip text="Data e hora em que a ação foi registrada." /></th><th scope="col">Ator<AdminInfoTooltip text="Conta ou processo do sistema responsável pela ação." /></th><th scope="col">Cargo<AdminInfoTooltip text="Papel atribuído à conta que realizou a ação, como jogador ou administrador." /></th><th scope="col">Ação<AdminInfoTooltip text="Tipo de evento ocorrido, por exemplo criação, edição ou aprovação." /></th><th scope="col">Recurso<AdminInfoTooltip text="Tipo e identificador do item afetado pela ação, quando disponível." /></th><th scope="col">Detalhes<AdminInfoTooltip text="Informações complementares registradas junto ao evento." /></th></tr></thead><tbody>
           {data.auditEventsAll.map(event => {
             const actor = event.actorName ? event.actorName + (event.actorEmail ? ' · ' + event.actorEmail : '') : event.actorId ? `Conta ${event.actorId.slice(0, 8)}` : 'Sistema';
             return <tr key={event.id}><td>{formatDate(event.createdAt)}</td><td>{actor}</td><td><span className={'role-pill ' + (event.actorRole === 'ADMIN' ? 'admin' : '')}>{event.actorRole}</span></td><td><span className={getActionClass(event.action)}>{actionLabel[event.action] ?? event.action}</span></td><td>{event.resourceType}{event.resourceId ? ' · ' + event.resourceId : ''}</td><td>{event.details || '—'}</td></tr>;
@@ -457,6 +510,9 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
       </div>
       {pagination('audit', auditTotal??data.auditEvents)}
     </section>
+    </div>
+    </div>
+    </div>
   </main>;
 }
 

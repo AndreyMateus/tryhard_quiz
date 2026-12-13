@@ -3,39 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Documentação técnica completa do projeto Quizly: arquitetura, APIs, segurança, MySQL e frontend.">
-  <title>Quizly · Documentação técnica</title>
+  <meta name="description" content="Documentação técnica completa do TryhardQuiz: arquitetura, APIs, segurança, MySQL e frontend.">
+  <link rel="icon" type="image/png" href="/docs/tryhard-quiz-icon.png">
+  <title>TryhardQuiz · Documentação técnica</title>
   <style>
     :root{color-scheme:light;--ink:#211914;--muted:#67564c;--paper:#fff;--canvas:#fffaf6;--line:#ead8ca;--orange:#d85e20;--orange-dark:#9b3d13;--orange-pale:#fff0e5;--focus:#075e9e;font:16px/1.6 Inter,"Segoe UI",Arial,sans-serif;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink)}a{color:var(--orange-dark);text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px max(22px,calc((100% - 1320px)/2));border-bottom:1px solid var(--line);background:rgba(255,255,255,.95);backdrop-filter:blur(12px)}.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;text-decoration:none}.brand-mark{display:grid;width:34px;height:34px;place-items:center;border-radius:9px;background:var(--orange);color:white}.top-links{display:flex;flex-wrap:wrap;gap:8px}.top-links a{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:white;font-size:14px;font-weight:700}.layout{width:min(1320px,100% - 36px);margin:28px auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:30px}.sidebar{position:sticky;top:78px;align-self:start;padding:14px;border:1px solid var(--line);border-radius:12px;background:white}.sidebar strong{display:block;margin:4px 8px 10px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}.sidebar a{display:block;padding:7px 9px;border-radius:6px;color:#49362c;font-size:14px;text-decoration:none}.sidebar a:hover{background:var(--orange-pale);color:var(--orange-dark)}main{min-width:0}.hero{padding:clamp(28px,6vw,70px);border:1px solid #f0cdb6;border-radius:18px;background:radial-gradient(circle at 88% 10%,#ffe7d4,transparent 34%),linear-gradient(120deg,#fff 0%,#fff8f2 100%)}.eyebrow{margin:0 0 12px;color:var(--orange-dark);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.hero h1{max-width:790px;margin:0;font-size:clamp(34px,5vw,62px);line-height:1.02;letter-spacing:-.055em}.hero p:not(.eyebrow){max-width:760px;color:var(--muted);font-size:18px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.button{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:9px 14px;border:1px solid var(--orange);border-radius:7px;background:var(--orange);color:white;font-weight:750;text-decoration:none}.button.secondary{border-color:var(--line);background:white;color:var(--ink)}.notice{margin-top:16px;padding:12px 14px;border-left:4px solid var(--orange);background:#fff3e9;color:#53321f}.section{padding:36px 0 8px;scroll-margin-top:80px}.section h2{margin:0 0 8px;font-size:clamp(25px,3vw,36px);letter-spacing:-.035em}.section h3{margin:22px 0 8px;font-size:19px}.section-lead{max-width:790px;color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.card{min-width:0;padding:18px;border:1px solid var(--line);border-radius:10px;background:white}.card h3{margin:0 0 6px}.card p:last-child{margin-bottom:0}.diagram{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:9px;margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:white}.node{min-height:100px;padding:12px;display:grid;place-content:center;text-align:center;border:1px solid #efc2a5;border-radius:9px;background:#fff8f2}.node strong{color:var(--orange-dark)}.arrow{text-align:center;color:var(--orange);font-size:23px;font-weight:800}.table-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:9px;background:white}table{width:100%;border-collapse:collapse;min-width:620px}th,td{padding:10px 12px;border-bottom:1px solid #f0e5dd;text-align:left;vertical-align:top}thead th{background:#fff0e5;color:#532d19;font-size:13px}tbody tr:last-child td{border-bottom:0}code,pre{font-family:Consolas,"Cascadia Code",monospace}code{padding:2px 5px;border-radius:4px;background:#f6eee8;color:#60351d;font-size:.92em}pre{max-width:100%;overflow:auto;padding:16px;border-radius:9px;background:#211914;color:#fff1e8;font-size:13px;line-height:1.55}pre code{padding:0;background:transparent;color:inherit}.tag{display:inline-flex;padding:2px 7px;border:1px solid #e8b18d;border-radius:999px;background:var(--orange-pale);color:#843710;font-size:11px;font-weight:800}.muted{color:var(--muted)}.foot{margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.tree{white-space:pre-wrap;overflow-wrap:anywhere}.tree .folder{color:#8b3e18;font-weight:800}.mobile-nav{display:none}
     @media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;flex-wrap:wrap;gap:3px}.sidebar strong{flex-basis:100%}.sidebar a{padding:6px}.diagram{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}.cards{grid-template-columns:1fr 1fr}}
     @media(max-width:600px){.topbar{align-items:flex-start;padding:10px 14px}.top-links{justify-content:flex-end}.top-links a{font-size:12px;padding:6px 8px}.layout{width:calc(100% - 20px);margin:12px auto}.hero{padding:24px 19px;border-radius:12px}.hero p:not(.eyebrow){font-size:16px}.cards{grid-template-columns:1fr}.sidebar a{font-size:12px}}
     @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
   </style>
+  <style>
+    :root{color-scheme:dark;--ink:#f5f5f6;--muted:#a1a1aa;--paper:#18181d;--canvas:#0b0b0d;--line:#2b2b32;--orange:#e32636;--orange-dark:#ff4655;--orange-pale:#32171c;--focus:#ff4655}
+    .brand-mark{display:block;width:54px;height:36px;flex:none;object-fit:contain;object-position:center;border:1px solid #34343c;border-radius:7px;background:#080809}
+    body{background:#0b0b0d;color:#f5f5f6}a{color:#ff6975}.topbar{background:rgba(17,17,20,.96);border-color:#2b2b32}.brand{color:#f5f5f6}.brand-mark,.button{background:#e32636;border-color:#e32636;color:#fff}.top-links a,.sidebar,.card,.diagram,.table-wrap{background:#18181d;border-color:#2b2b32}.top-links a{color:#f5f5f6}.sidebar a{color:#d4d4d8}.sidebar a:hover{background:#32171c;color:#ff6975}.sidebar strong,.muted,.section-lead,.hero p:not(.eyebrow),.foot{color:#a1a1aa}.hero{border-color:#3b2b2f;background:radial-gradient(circle at 88% 10%,rgba(227,38,54,.16),transparent 36%),linear-gradient(120deg,#111114,#18181d 70%,#21191b)}.eyebrow,.node strong{color:#ff4655}.button.secondary{border-color:#34343c;background:#202026;color:#f5f5f6}.notice{border-color:#e32636;background:#21191b;color:#f5f5f6}.node{border-color:#3b2b2f;background:#21191b}.arrow{color:#f2b93b}.table-wrap{overflow:auto}th,td{border-color:#2b2b32;color:#e4e4e7}thead th{background:#25191c;color:#ffb4bb}code{background:#292930;color:#ffd2d6}pre{background:#080809;color:#f4e7e8}.tag{border-color:#71313a;background:#32171c;color:#ffb4bb}.foot{border-color:#2b2b32}.section{scroll-margin-top:88px}.section h2,.section h3,.card h3{color:#f5f5f6}
+    .guide-table td:first-child{min-width:180px;font-weight:750;color:#ffb4bb}.callout{margin:16px 0;padding:14px 16px;border:1px solid #71313a;border-left:4px solid #e32636;border-radius:8px;background:#21191b;color:#e4e4e7}.callout strong{color:#fff}.feature-group{margin:18px 0}.feature-group h3{margin-bottom:4px}.feature-group>p{color:#a1a1aa}.subnav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.subnav a{padding:7px 10px;border:1px solid #34343c;border-radius:7px;background:#18181d;color:#f5f5f6;font-size:13px;text-decoration:none}.subnav a:hover{border-color:#71313a;background:#32171c;color:#ff6975}
+    @media(max-width:600px){.topbar{background:#111114}.hero{background:linear-gradient(140deg,#111114,#18181d)}.callout{padding:11px}}
+  </style>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">Q</span><span>Quizly <span class="muted">· Docs</span></span></a><nav class="top-links" aria-label="Documentação interativa"><a href="/swagger-ui.html">Swagger UI</a><a href="/v3/api-docs">OpenAPI JSON</a><a href="/v3/api-docs.yaml">OpenAPI YAML</a></nav></header>
+  <header class="topbar"><a class="brand" href="#inicio"><img class="brand-mark" src="/docs/tryhard-quiz-icon.png" alt=""><span>TryhardQuiz <span class="muted">· Docs</span></span></a><nav class="top-links" aria-label="Documentação interativa"><a href="../swagger-ui/index.html" target="_blank" rel="noopener noreferrer">Swagger UI</a><a href="../v3/api-docs" target="_blank" rel="noopener noreferrer">OpenAPI JSON</a><a href="../v3/api-docs.yaml" target="_blank" rel="noopener noreferrer">OpenAPI YAML</a></nav></header>
   <div class="layout">
-    <nav class="sidebar" aria-label="Índice da documentação"><strong>Nesta documentação</strong><a href="#visao-geral">Visão geral</a><a href="#arquitetura">Arquitetura</a><a href="#estrutura">Estrutura e arquivos</a><a href="#frontend">Frontend</a><a href="#backend">Backend MVC</a><a href="#banco">Banco MySQL</a><a href="#seguranca">Login e cargos</a><a href="#xp">XP e Reel</a><a href="#api">API REST</a><a href="#rodar">Como executar</a><a href="#configuracao">Configuração</a></nav>
+    <nav class="sidebar" aria-label="Índice da documentação"><strong>Nesta documentação</strong><a href="#visao-geral">Visão geral</a><a href="#usabilidade">Guia de usabilidade</a><a href="#arquitetura">Arquitetura</a><a href="#estrutura">Estrutura e arquivos</a><a href="#frontend">Frontend</a><a href="#backend">Backend MVC</a><a href="#banco">Banco MySQL</a><a href="#seguranca">Login e cargos</a><a href="#xp">XP e Reel</a><a href="#api">API REST</a><a href="#rodar">Como executar</a><a href="#configuracao">Configuração</a></nav>
     <main id="inicio">
       <section class="hero" aria-labelledby="title">
-        <p class="eyebrow">Manual técnico · edição 1.0</p>
-        <h1 id="title">Como o Quizly funciona, de ponta a ponta.</h1>
-        <p>Referência para desenvolver, operar e entender o produto: interface React, API Spring Boot, segurança, persistência MySQL, XP e modo Reel.</p>
-        <div class="actions"><a class="button" href="/swagger-ui.html">Explorar e executar a API</a><a class="button secondary" href="#arquitetura">Ler a arquitetura</a></div>
-        <div class="notice"><strong>Base local:</strong> a API utiliza <code>http://localhost:8080</code>; o frontend Vite utiliza <code>http://localhost:5173</code>. Inicie ambos para usar o produto completo.</div>
+        <p class="eyebrow">Manual técnico e de uso · edição 2.0</p>
+        <h1 id="title">Como o TryhardQuiz funciona, de ponta a ponta.</h1>
+        <p>Referência formal para compreender, utilizar, operar e manter o TryhardQuiz: fluxos por perfil de acesso, recursos pedagógicos, arquitetura React e Spring Boot, segurança, persistência MySQL e contratos REST.</p>
+        <div class="actions"><a class="button" href="../swagger-ui/index.html" target="_blank" rel="noopener noreferrer">Explorar e executar a API</a><a class="button secondary" href="#arquitetura">Ler a arquitetura</a></div>
+        <div class="notice"><strong>Ambiente local:</strong> a API utiliza <code>http://localhost:8081</code>; o frontend Vite utiliza <code>http://localhost:5173</code>. Inicie ambos para usar a plataforma completa. Esta documentação descreve o comportamento implementado no repositório e não substitui as políticas de implantação do ambiente de produção.</div>
       </section>
 
-      <section class="section" id="visao-geral"><p class="eyebrow">01 · Produto</p><h2>Visão geral</h2><p class="section-lead">Quizly é uma aplicação educacional para praticar por quizzes, acompanhar o próprio progresso e criar conteúdo. O modo Reel organiza perguntas em uma sequência contínua com combo, XP e histórico persistido.</p>
+      <section class="section" id="visao-geral"><p class="eyebrow">01 · Produto</p><h2>Visão geral</h2><p class="section-lead">TryhardQuiz é uma aplicação educacional para praticar por quizzes, acompanhar o próprio progresso e criar conteúdo. O modo Reel organiza perguntas em uma sequência contínua com combo, XP e histórico persistido.</p>
         <div class="cards"><article class="card"><h3>Aprendizagem</h3><p>Perguntas, explicações de resposta, filtros por categoria/dificuldade e histórico de tentativas.</p></article><article class="card"><h3>Gamificação</h3><p>XP, níveis, recompensas cosméticas, combo de acertos e ranking dos 100 maiores combos.</p></article><article class="card"><h3>Comunidade e gestão</h3><p>Quizzes próprios por usuário, favoritos, cargos USER/ADMIN, painel e auditoria.</p></article></div>
       </section>
 
-      <section class="section" id="arquitetura"><p class="eyebrow">02 · Componentes</p><h2>Arquitetura em camadas</h2><p class="section-lead">A interface faz chamadas HTTP para controllers. Os controllers validam entrada e autorização; services concentram regras de negócio; repositories consultam MySQL por JDBC. A API não confia em pontuação calculada no navegador.</p>
+      <section class="section" id="usabilidade"><p class="eyebrow">02 · Manual de uso</p><h2>Guia de usabilidade por perfil</h2><p class="section-lead">As opções disponíveis dependem da sessão autenticada e das permissões do usuário. O perfil <code>USER</code> concentra aprendizagem, criação e participação comunitária. O perfil <code>ADMIN</code> recebe ferramentas de moderação e operação. O Modo professor é um conjunto de recursos educacionais disponível a contas autenticadas; não representa um cargo de segurança separado.</p>
+        <nav class="subnav" aria-label="Perfis documentados"><a href="#uso-jogador">Jogador</a><a href="#uso-professor">Professor</a><a href="#uso-admin">Administrador</a></nav>
+        <div class="feature-group" id="uso-jogador"><h3>Jogador e usuário da plataforma</h3><p>Fluxo recomendado: explore o catálogo, pratique, consulte o resultado e use o painel para planejar a próxima atividade.</p>
+          <div class="table-wrap"><table class="guide-table"><thead><tr><th>Recurso</th><th>Como usar e resultado</th></tr></thead><tbody>
+            <tr><td>Explorar quizzes</td><td>Pesquise por título, filtre por categoria e dificuldade e abra um quiz. O nome do autor leva ao perfil público quando houver uma conta vinculada. As categorias são cadastradas e mantidas por administradores.</td></tr>
+            <tr><td>Quiz clássico e resultado</td><td>Responda às questões e envie a tentativa. O resultado apresenta pontuação, correção, explicações, duração e XP. O relatório pode ser exportado como PDF para compartilhar.</td></tr>
+            <tr><td>Favoritos e Estúdio de Criação</td><td>Salve quizzes para acesso rápido. No Estúdio, crie e edite quizzes próprios usando categorias disponíveis. Se a aprovação estiver habilitada, o conteúdo da comunidade aguarda revisão administrativa antes da publicação.</td></tr>
+            <tr><td>Modos Reel</td><td>Reel oferece perguntas contínuas; TryHard prioriza prática adaptativa; Sobrevivência começa com três vidas e encerra após três erros, elevando gradualmente a dificuldade; Boss Quiz apresenta 20 questões e exige pelo menos 16 acertos para vitória. Os modos exigem autenticação e salvam a sessão.</td></tr>
+            <tr><td>Trilha de quizzes</td><td>Selecione vários quizzes e inicie uma sequência. A etapa atual e as próximas são apresentadas durante a execução; a trilha termina após o último quiz selecionado.</td></tr>
+            <tr><td>Grupo de aprendizagem</td><td>Crie uma sala e compartilhe o código de entrada. O anfitrião escolhe quizzes, categorias ou trilhas e inicia a partida. As respostas são por turno; o grupo acompanha pontuação e feedback visual. A sala inclui chat, disputa entre jogadores/equipes e pedidos de troca de lugar, limitados a uma vez por jogador. O Anjo da Guarda é ativado manualmente e a ativação é anunciada aos participantes.</td></tr>
+            <tr><td>Painel, revisão e desafio diário</td><td>O painel reúne tentativas, aproveitamento, nível, XP e histórico. A revisão permite praticar questões erradas novamente. O desafio diário destaca a atividade do dia e a sequência de conclusões.</td></tr>
+            <tr><td>Mapa de domínio e árvore de progressão</td><td>O mapa estima o domínio por matéria com base nas respostas registradas e evidencia temas de menor aproveitamento. A árvore organiza conteúdos por níveis de progressão; o desbloqueio depende do domínio apurado.</td></tr>
+            <tr><td>Modo diagnóstico</td><td>Antes de iniciar o estudo, responda à avaliação de conhecimento prévio. O relatório agrupa conteúdos consolidados, parciais e lacunas, recomenda quizzes e sugere um nível inicial. A avaliação é diagnóstica, não uma nota escolar.</td></tr>
+            <tr><td>Perfil público e portfólio</td><td>O perfil público apresenta estatísticas, conquistas, matérias dominadas, histórico competitivo, trilhas concluídas e evolução de aprendizagem. O jogador pode editar biografia, fotos e links sociais pelo perfil privado.</td></tr>
+            <tr><td>Fórum</td><td>Publique no contexto do perfil público, comente e responda a comentários em níveis encadeados. Denúncias de conteúdo são encaminhadas à fila de análise administrativa.</td></tr>
+            <tr><td>Ranking e temporadas</td><td>Consulte o Top 100 e selecione temporadas arquivadas para comparar resultados históricos. Nome, avatar e métricas competitivas são exibidos publicamente; dados privados da conta não fazem parte do ranking.</td></tr>
+            <tr><td>Aparência e acessibilidade</td><td>No menu de perfil, ajuste paleta, tema claro/escuro, alto contraste e tamanho do texto. O tamanho de texto amplia conteúdo textual sem escalar ícones nem o espaçamento estrutural.</td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="feature-group" id="uso-professor"><h3>Modo professor</h3><p>O Modo professor permite organizar práticas para turmas e observar indicadores coletivos. A interpretação dos indicadores permanece sob responsabilidade pedagógica do professor.</p>
+          <ol><li>Crie uma turma e compartilhe o código de acesso com os alunos.</li><li>Vincule quizzes publicados à turma; alunos participantes iniciam avaliações associadas à turma.</li><li>Consulte o painel para ver quantidade de alunos, médias, evolução individual e coletiva, comparar resultados entre alunos, precisão por matéria e questões com maior proporção de erros.</li><li>Use a simulação de engajamento como indicador de atenção baseado em frequência recente, volume de quizzes, avaliações abandonadas e participação observada. O sistema não declara nem prevê evasão de forma definitiva.</li><li>Prepare uma trilha impressa selecionando e ordenando quizzes. A prévia gera uma folha para aplicação presencial e pode incluir o gabarito em seção separada.</li></ol>
+          <p class="callout"><strong>Interpretação responsável:</strong> os indicadores são sinais para apoiar acompanhamento e planejamento de aula. Eles não substituem contato com o aluno, avaliação contextual ou decisão pedagógica.</p>
+        </div>
+        <div class="feature-group" id="uso-admin"><h3>Administrador</h3><p>O Painel administrativo organiza os recursos em uma navegação lateral recolhível, com seções distintas para reduzir a rolagem e facilitar a localização.</p>
+          <div class="table-wrap"><table class="guide-table"><thead><tr><th>Área administrativa</th><th>Operações</th></tr></thead><tbody>
+            <tr><td>Visão geral</td><td>Indicadores de contas, quizzes, tentativas, atividade diária e desempenho agregado.</td></tr>
+            <tr><td>Gestão da plataforma</td><td>Reinicializar rankings, consultar monitoramento, atualizar capa padrão, configurar aprovação de quizzes e gerenciar categorias. Categorias podem ser criadas, renomeadas, ativadas e desativadas. Renomear atualiza quizzes associados; uma categoria em uso não pode ser excluída.</td></tr>
+            <tr><td>Contas e jogadores</td><td>Pesquisar contas por nome ou e-mail; editar dados do perfil, nível, imagens, links sociais e itens cosméticos; consultar mapa de domínio e árvore de progressão.</td></tr>
+            <tr><td>Quizzes e favoritos</td><td>Consultar catálogo, autoria, aprovação e conteúdo de perguntas, além dos registros de favoritos.</td></tr>
+            <tr><td>Atividade e tentativas</td><td>Inspecionar tentativas clássicas e sessões Reel, com respostas, acertos, erros, tempo e XP.</td></tr>
+            <tr><td>Auditoria</td><td>Filtrar eventos por origem em abas e paginar registros de atividade administrativa e dos usuários.</td></tr>
+            <tr><td>Denúncias e notificações</td><td>Analisar, resolver ou descartar denúncias de quizzes, jogadores e postagens; enviar comunicados aos usuários e consultar notificações do sistema.</td></tr>
+            <tr><td>Monitoramento</td><td>Consultar saúde, métricas HTTP, erros, exceções observadas, memória e sessões ativas expostas pelo painel e pelo Spring Boot Actuator/Micrometer quando disponível.</td></tr>
+          </tbody></table></div>
+        </div>
+      </section>
+
+      <section class="section" id="arquitetura"><p class="eyebrow">03 · Componentes</p><h2>Arquitetura em camadas</h2><p class="section-lead">A interface faz chamadas HTTP para controllers. Os controllers validam entrada e autorização; services concentram regras de negócio; repositories consultam MySQL por JDBC. A API não confia em pontuação calculada no navegador.</p>
         <div class="diagram" role="img" aria-label="React chama controllers Spring; controllers usam services; services consultam repositories; repositories persistem no MySQL"><div class="node"><strong>React + TypeScript</strong><span>telas e estado</span></div><div class="arrow" aria-hidden="true">→</div><div class="node"><strong>Spring Controllers</strong><span>REST, validação e autorização</span></div><div class="arrow" aria-hidden="true">→</div><div class="node"><strong>Services / Repositories</strong><span>regras de domínio e JDBC</span></div></div>
         <div class="diagram" role="img" aria-label="Repositories JDBC gravam e leem dados no MySQL"><div class="node"><strong>QuizRepository</strong><span>quizzes, perguntas, opções e favoritos</span></div><div class="node"><strong>AttemptRepository</strong><span>tentativas e respostas</span></div><div class="node"><strong>ReelRepository</strong><span>sessões, sequência e respostas Reel</span></div><div class="node"><strong>AuditRepository</strong><span>eventos de auditoria</span></div><div class="node"><strong>MySQL</strong><span>banco relacional local</span></div></div>
         <div class="cards"><article class="card"><h3>Model</h3><p>Registros Java, DTOs e dados lidos/persistidos pelos repositórios.</p></article><article class="card"><h3>View</h3><p>Componentes React acessíveis e responsivos em <code>front-end/src</code>.</p></article><article class="card"><h3>Controller</h3><p>Endpoints REST em <code>backend/src/main/java/com/quizly/controller</code>.</p></article></div>
       </section>
 
-      <section class="section" id="estrutura"><p class="eyebrow">03 · Repositório</p><h2>Estrutura e arquivos</h2><p class="section-lead">A organização separa o cliente React, a API Java e a documentação. Cada área mantém um README com suas instruções de execução.</p>
+      <section class="section" id="estrutura"><p class="eyebrow">04 · Repositório</p><h2>Estrutura e arquivos</h2><p class="section-lead">A organização separa o cliente React, a API Java e a documentação. Cada área mantém um README com suas instruções de execução.</p>
         <pre class="tree"><code><span class="folder">quizz/</span>
 ├── <span class="folder">backend/</span>
 │   ├── pom.xml                         dependências e build Maven
@@ -43,7 +88,7 @@
 │   ├── data/quizly.db                  arquivo SQLite legado, importado se existir
 │   └── src/main/
 │       ├── java/com/quizly/
-│       │   ├── QuizlyApplication.java  inicialização Spring Boot
+│       │   ├── TryhardQuizApplication.java inicialização Spring Boot
 │       │   ├── config/                 inicialização MySQL, importação, CORS e OpenAPI
 │       │   ├── controller/             endpoints REST por recurso
 │       │   ├── repository/             SQL/JdbcTemplate
@@ -56,26 +101,29 @@
     ├── package.json                   scripts e dependências React
     ├── tailwind.config.js              Tailwind em modo class
     └── src/
-        ├── App.tsx                     navegação e biblioteca
-        ├── AuthDialog.tsx               login, cadastro e exibição de senha
-        ├── Reels.tsx                    sequência Reel, combo e transição animada
-        ├── Leaderboard.tsx              Top 100 de combos
-        ├── ThemePicker.tsx              paletas e troca de tema
-        ├── Dashboard.tsx / Profile.tsx  progresso e dados pessoais
-        ├── AdminDashboard.tsx           visão global do ADMIN
-        ├── AdminStudio.tsx              criar/editar quizzes
-        ├── Breadcrumbs.tsx              localização e retorno
-        ├── api.ts                       integração HTTP e token
-        └── style.css                    paletas, layout e acessibilidade</code></pre>
+        ├── App.tsx                       navegação e estado compartilhado
+        ├── AuthDialog.tsx                login e cadastro
+        ├── Reels.tsx                     Reel, TryHard, Sobrevivência e Boss Quiz
+        ├── QuizTrail.tsx / GroupLearning.tsx trilhas e salas multiplayer
+        ├── TeacherMode.tsx               turmas e análise pedagógica
+        ├── KnowledgeMap.tsx / ProgressionTree.tsx mapa e progressão
+        ├── DiagnosticMode.tsx             avaliação e relatório diagnóstico
+        ├── ForumPage.tsx / ForumPosts.tsx fórum, comentários e respostas
+        ├── Leaderboard.tsx / Quizz100.tsx rankings, temporadas e Top Quizzes
+        ├── Profile.tsx / PublicProfile.tsx perfil privado e portfólio público
+        ├── AdminDashboard.tsx             visão e navegação administrativa
+        ├── AdminQuizCategories.tsx        gestão do catálogo de categorias
+        ├── api.ts                         integração HTTP e token
+        └── style.css                      temas, layout e acessibilidade</code></pre>
       </section>
 
-      <section class="section" id="frontend"><p class="eyebrow">04 · Cliente</p><h2>Frontend React</h2><p>React 18, TypeScript, Vite, Tailwind CSS e Lucide React. O frontend oferece biblioteca filtrável, login/cadastro, quiz, favoritos, painéis, editor de quizzes, perfil, ranking e Reel. A seleção de tema tem paletas persistidas; o controle de modo claro/escuro fica separado.</p>
+      <section class="section" id="frontend"><p class="eyebrow">05 · Cliente</p><h2>Frontend React</h2><p>React 18, TypeScript, Vite, Tailwind CSS e Lucide React. O frontend oferece biblioteca filtrável, login/cadastro, quiz, favoritos, painéis, editor de quizzes, perfil, ranking e Reel. A seleção de tema tem paletas persistidas; o controle de modo claro/escuro fica separado.</p>
         <div class="cards"><article class="card"><h3>Fluxo de navegação</h3><p><code>App.tsx</code> seleciona a tela e mantém o estado compartilhado. Breadcrumbs mostram a posição nas telas internas.</p></article><article class="card"><h3>Cliente de API</h3><p><code>api.ts</code> centraliza URL base, Bearer token e mensagens de erro.</p></article><article class="card"><h3>Acessibilidade</h3><p>Rótulos, foco visível, regiões de status, controles por teclado, layout responsivo e respeito a movimento reduzido.</p></article></div>
       </section>
 
-      <section class="section" id="backend"><p class="eyebrow">05 · API</p><h2>Backend Spring MVC</h2><p>Java 17 e Spring Boot 3.4.1. A API usa Spring Web, Bean Validation, Spring Security stateless, JdbcTemplate e MySQL Connector/J. Os recursos Swagger/OpenAPI são gerados a partir dos controllers e DTOs.</p>
+      <section class="section" id="backend"><p class="eyebrow">06 · API</p><h2>Backend Spring MVC</h2><p>Java 17 e Spring Boot 3.4.1. A API usa Spring Web, Bean Validation, Spring Security stateless, JdbcTemplate e MySQL Connector/J. Os recursos Swagger/OpenAPI são gerados a partir dos controllers e DTOs.</p>
         <div class="table-wrap"><table><thead><tr><th>Arquivo</th><th>Responsabilidade</th></tr></thead><tbody>
-          <tr><td><code>QuizlyApplication</code></td><td>Ponto de entrada Spring Boot.</td></tr>
+          <tr><td><code>TryhardQuizApplication</code></td><td>Ponto de entrada Spring Boot.</td></tr>
           <tr><td><code>config/DatabaseInitializer</code></td><td>Criação idempotente de tabelas, índices e dados iniciais.</td></tr>
           <tr><td><code>config/OpenApiConfig</code></td><td>Metadados da API e esquema de autenticação Bearer para o Swagger.</td></tr>
           <tr><td><code>config/WebConfig</code></td><td>CORS do Vite e encaminhamento de <code>/docs/</code> para o manual HTML.</td></tr>
@@ -99,7 +147,7 @@
         </tbody></table></div>
       </section>
 
-      <section class="section" id="banco"><p class="eyebrow">06 · Persistência</p><h2>Banco MySQL</h2><p>O backend usa MySQL 8.0.16 ou superior em <code>localhost:3306</code>, no banco <code>quizly</code>. Na primeira inicialização o Connector/J cria o banco se a conta tiver permissão e o inicializador executa <code>schema-mysql.sql</code>. Se <code>backend/data/quizly.db</code> existir, os registros são importados uma única vez; o arquivo original permanece intacto.</p><p>O README da raiz do repositório documenta em texto as 35 tabelas e suas relações e inclui o diagrama do modelo relacional.</p>
+      <section class="section" id="banco"><p class="eyebrow">07 · Persistência</p><h2>Banco MySQL</h2><p>O backend usa MySQL 8.0.16 ou superior em <code>localhost:3306</code>, no banco <code>quizly</code>. Na primeira inicialização o Connector/J cria o banco se a conta tiver permissão e o inicializador executa <code>schema-mysql.sql</code>. Se <code>backend/data/quizly.db</code> existir, os registros são importados uma única vez; o arquivo original permanece intacto.</p><p>O README da raiz mantém o mapa textual das relações e o diagrama do modelo. O schema atual também inclui categorias administráveis e comentários encadeados no fórum; consulte o SQL versionado para a relação completa de tabelas e índices.</p>
         <div class="table-wrap"><table><thead><tr><th>Tabela</th><th>O que guarda</th></tr></thead><tbody>
           <tr><td><code>users</code></td><td>Nome, e-mail, hash de senha, papel, XP, cosméticos equipados e versão de token.</td></tr>
           <tr><td><code>quizzes</code>, <code>questions</code>, <code>options</code></td><td>Catálogo, autoria, conteúdo e alternativas; gabarito permanece no servidor.</td></tr>
@@ -108,13 +156,15 @@
           <tr><td><code>experience_events</code></td><td>Extrato de pontos com chave de origem única, evitando creditar a mesma resposta duas vezes.</td></tr>
           <tr><td><code>audit_logs</code></td><td>Ator, cargo, evento, recurso, detalhes e horário.</td></tr>
           <tr><td><code>user_favorites</code></td><td>Favoritos com restrição única por usuário e quiz.</td></tr>
-          <tr><td><code>app_metadata</code></td><td>Metadados de inicialização e controle de versão de sementes.</td></tr>
-          <tr><td><code>schema_migrations</code></td><td>Versões numeradas do schema aplicadas e respectivos horários.</td></tr>
+          <tr><td><code>app_metadata</code>, <code>schema_migrations</code></td><td>Configurações técnicas e histórico de versões do schema.</td></tr>
+          <tr><td><code>quiz_categories</code></td><td>Registro administrativo de categorias disponíveis para novos quizzes.</td></tr>
+          <tr><td><code>forum_posts</code>, <code>forum_comments</code>, <code>content_reports</code></td><td>Postagens por perfil, respostas encadeadas e fila de moderação.</td></tr>
+          <tr><td>Turmas, diagnósticos, grupos e notificações</td><td>Entidades relacionais de suporte ao Modo professor, avaliações diagnósticas, salas de aprendizagem e comunicados. Consulte o mapa textual do README para chaves e relações.</td></tr>
         </tbody></table></div>
         <p>Faça backups consistentes pelo MySQL, por exemplo com <code>mysqldump</code>, e teste a restauração. O SQLite antigo pode ser preservado como cópia até a confirmação da migração.</p>
       </section>
 
-      <section class="section" id="seguranca"><p class="eyebrow">07 · Identidade</p><h2>Login, autorização e cargos</h2><p>Cadastro padrão cria <span class="tag">USER</span>. A opção <span class="tag">ADMIN</span> usa o código padrão <code>admin</code>, que pode ser substituído pela variável <code>QUIZ_ADMIN_REGISTRATION_CODE</code>. O backend compara convites em tempo constante e não permite alterar o cargo pelo perfil.</p>
+      <section class="section" id="seguranca"><p class="eyebrow">08 · Identidade</p><h2>Login, autorização e cargos</h2><p>O cadastro comum cria uma conta <span class="tag">USER</span>. O cargo <span class="tag">ADMIN</span> só pode ser solicitado com o convite configurado por <code>QUIZ_ADMIN_REGISTRATION_CODE</code>; o valor padrão existente no código destina-se exclusivamente ao desenvolvimento local e deve ser substituído antes de disponibilizar cadastro administrativo em ambiente compartilhado. A aplicação não possui um cargo técnico separado para professor: recursos de turma exigem autenticação e o proprietário da turma recebe acesso ao painel correspondente.</p>
         <ul><li>Senhas são armazenadas como hash BCrypt, nunca como texto puro.</li><li>O login entrega JWT Bearer com expiração de 24 horas; o frontend guarda o token no navegador.</li><li><code>/api/admin/**</code> exige <code>ROLE_ADMIN</code>; APIs pessoais exigem autenticação.</li><li>O usuário lê apenas o próprio perfil e auditoria; a auditoria global é exclusiva do ADMIN.</li><li>O ranking público expõe nome de exibição e estatísticas de combo; não retorna e-mail.</li><li>O frontend valida formulários para orientar, e o backend repete validações para impor as regras.</li></ul>
         <h3>Gerar o convite administrativo (PowerShell)</h3><pre><code>$adminKeyBytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -125,9 +175,9 @@ try {
 Write-Output $env:QUIZ_ADMIN_REGISTRATION_CODE</code></pre><p>Configure o código no terminal que executará a API e compartilhe o mesmo valor apenas com quem deve criar a conta ADMIN.</p>
       </section>
 
-      <section class="section" id="xp"><p class="eyebrow">08 · Progressão</p><h2>XP, combo e modo Reel</h2><div class="cards"><article class="card"><h3>Quiz clássico</h3><p>Ao concluir tentativa autenticada: 10 XP por conclusão e 2 XP por resposta correta.</p></article><article class="card"><h3>Reel</h3><p>Resposta certa dá 3 XP mais bônus progressivo a cada cinco acertos; resposta errada dá 1 XP e zera o combo. O servidor valida e registra.</p></article><article class="card"><h3>Recompensas</h3><p>O perfil avança até o nível 75 e libera bordas/fontes em marcos de nível. Itens equipados aparecem no perfil, no menu e no Top 100.</p></article></div><p>Cada resposta Reel e seu evento de XP são gravados na mesma operação transacional. A sessão mantém o maior combo; o ranking usa o melhor valor histórico de cada conta. As perguntas são sorteadas nas categorias selecionadas, sem repetir até esgotar o conjunto disponível.</p></section>
+      <section class="section" id="xp"><p class="eyebrow">09 · Progressão</p><h2>XP, combo e modos competitivos</h2><div class="cards"><article class="card"><h3>Quiz clássico</h3><p>Uma tentativa autenticada concede 10 XP pela conclusão e 2 XP por resposta correta. A mesma tentativa não é creditada duas vezes.</p></article><article class="card"><h3>Reel</h3><p>Uma resposta correta concede 3 XP, com bônus de 2 XP a cada cinco acertos consecutivos, limitado pelo serviço; uma resposta errada concede 1 XP e zera o combo.</p></article><article class="card"><h3>Recompensas</h3><p>O nível é derivado do XP e tem limite 75. Itens cosméticos são liberados em marcos definidos pelo serviço de progressão.</p></article></div><p>Respostas e eventos de XP são persistidos no backend. O Top 100 ordena pelo maior combo individual e preserva snapshots de temporadas encerradas. Top Quizzes é reiniciado separadamente.</p></section>
 
-      <section class="section" id="api"><p class="eyebrow">09 · Contratos</p><h2>API REST</h2><p class="section-lead">Swagger UI lista os schemas, parâmetros e operações que o backend expõe. Use o botão <strong>Authorize</strong> e informe somente o JWT; o Swagger acrescenta o prefixo Bearer ao testar endpoints autenticados.</p>
+      <section class="section" id="api"><p class="eyebrow">10 · Contratos</p><h2>API REST</h2><p class="section-lead">Swagger UI lista os schemas, parâmetros e operações que o backend expõe. Use o botão <strong>Authorize</strong> e informe somente o JWT; o Swagger acrescenta o prefixo Bearer ao testar endpoints autenticados.</p>
         <div class="table-wrap"><table><thead><tr><th>Método e rota</th><th>Acesso</th><th>Uso</th></tr></thead><tbody>
           <tr><td><code>POST /api/auth/register</code></td><td>Público</td><td>Criar conta USER; ADMIN requer convite.</td></tr>
           <tr><td><code>POST /api/auth/login</code></td><td>Público</td><td>Iniciar sessão e receber JWT.</td></tr>
@@ -143,16 +193,23 @@ Write-Output $env:QUIZ_ADMIN_REGISTRATION_CODE</code></pre><p>Configure o códig
           <tr><td><code>POST /api/reels/sessions/{id}/finish</code></td><td>Dono da sessão</td><td>Encerrar e receber resumo persistido.</td></tr>
           <tr><td><code>GET /api/leaderboard/combos</code></td><td>Público</td><td>Retornar até 100 pessoas pelo melhor combo histórico.</td></tr>
           <tr><td><code>GET /api/users/me</code>, <code>GET /api/users/me/dashboard</code></td><td>Bearer</td><td>Perfil e painel pessoal.</td></tr>
+          <tr><td><code>GET /api/public/users/{id}</code></td><td>Público</td><td>Perfil público, estatísticas, conquistas, histórico competitivo e portfólio de aprendizagem.</td></tr>
+          <tr><td><code>GET /api/users/me/knowledge</code>, <code>GET /api/users/me/progression</code>, <code>GET /api/users/me/insights</code></td><td>Bearer</td><td>Mapa de domínio, árvore de progressão e indicadores pessoais.</td></tr>
+          <tr><td><code>GET/POST /api/forum/posts</code>, <code>GET/POST /api/forum/posts/{postId}/comments</code></td><td>Lista de postagens pública; comentários exigem Bearer</td><td>Listar e criar postagens, comentários e respostas encadeadas.</td></tr>
+          <tr><td><code>/api/classes/**</code>, <code>POST /api/teacher/trails/print-preview</code></td><td>Bearer</td><td>Turmas, participação, painel de desempenho e prévia de atividades imprimíveis.</td></tr>
+          <tr><td><code>/api/diagnostic/**</code>, <code>/api/groups/rooms/**</code></td><td>Bearer</td><td>Avaliações diagnósticas e salas de aprendizagem em grupo.</td></tr>
+          <tr><td><code>/api/admin/quiz-categories/**</code>, <code>/api/admin/reports/**</code></td><td>ADMIN</td><td>Gerenciar categorias e analisar denúncias.</td></tr>
+          <tr><td><code>/api/admin/monitoring</code>, <code>/actuator/health</code>, <code>/actuator/metrics</code></td><td>ADMIN</td><td>Indicadores operacionais e métricas expostas pelo Spring Boot Actuator.</td></tr>
           <tr><td><code>PUT /api/users/me/avatar</code>, <code>DELETE /api/users/me/avatar</code></td><td>Bearer</td><td>Salvar (JPEG Base64 de até 512 KiB) ou remover a própria foto; o perfil e <code>/api/auth/me</code> retornam a foto como data URL.</td></tr>
           <tr><td><code>GET /api/users/me/audit</code></td><td>Bearer</td><td>Auditoria da conta atual.</td></tr>
           <tr><td><code>GET /api/admin/dashboard</code></td><td>ADMIN</td><td>Indicadores globais e primeira página das tabelas.</td></tr>
           <tr><td><code>GET /api/admin/records/{section}?page=0&amp;size=25</code>, <code>GET /api/admin/audit?page=0&amp;size=25</code></td><td>ADMIN</td><td>Paginar contas, favoritos, quizzes, tentativas, sessões Reel e auditoria; tamanho máximo 100.</td></tr>
           <tr><td><code>GET /api/admin/reels/sessions/{id}</code></td><td>ADMIN</td><td>Detalhe de sessão e respostas Reel.</td></tr>
         </tbody></table></div>
-        <div class="actions"><a class="button" href="/swagger-ui.html">Abrir Swagger UI</a><a class="button secondary" href="/v3/api-docs">Ver especificação OpenAPI</a></div>
+        <div class="actions"><a class="button" href="../swagger-ui/index.html" target="_blank" rel="noopener noreferrer">Abrir Swagger UI</a><a class="button secondary" href="../v3/api-docs" target="_blank" rel="noopener noreferrer">Ver especificação OpenAPI JSON</a><a class="button secondary" href="../v3/api-docs.yaml" target="_blank" rel="noopener noreferrer">Ver especificação OpenAPI YAML</a></div>
       </section>
 
-      <section class="section" id="rodar"><p class="eyebrow">10 · Desenvolvimento</p><h2>Como executar localmente</h2><h3>API Java</h3><p>Inicie o serviço MySQL local e configure a senha no ambiente. No PowerShell, dentro de <code>backend</code>:</p><pre><code>$env:MYSQL_USERNAME = 'root'
+      <section class="section" id="rodar"><p class="eyebrow">11 · Desenvolvimento</p><h2>Como executar localmente</h2><h3>API Java</h3><p>Inicie o serviço MySQL local e configure a senha no ambiente. No PowerShell, dentro de <code>backend</code>:</p><pre><code>$env:MYSQL_USERNAME = 'root'
 $env:MYSQL_PASSWORD = Read-Host 'Senha do MySQL'
 $jwtBytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -164,20 +221,22 @@ try {
 }
 ..\.tools\apache-maven-3.10.0\bin\mvn.cmd spring-boot:run</code></pre><h3>Frontend</h3><pre><code>cd front-end
 npm install
-npm run dev</code></pre><p>Abra <code>http://localhost:5173</code>. Com a API iniciada, a documentação completa fica em <code>http://localhost:8080/docs/</code>, o Swagger em <code>http://localhost:8080/swagger-ui.html</code> e JSON OpenAPI em <code>http://localhost:8080/v3/api-docs</code>.</p></section>
+npm run dev</code></pre><p>Abra <code>http://localhost:5173</code>. Com a API iniciada, a documentação completa fica em <code>http://localhost:8081/docs/</code>, o Swagger em <code>http://localhost:8081/swagger-ui/index.html</code> e JSON OpenAPI em <code>http://localhost:8081/v3/api-docs</code>.</p></section>
 
-      <section class="section" id="configuracao"><p class="eyebrow">11 · Ambiente</p><h2>Variáveis de ambiente</h2><div class="table-wrap"><table><thead><tr><th>Variável</th><th>Uso</th><th>Valor local padrão</th></tr></thead><tbody>
-        <tr><td><code>MYSQL_JDBC_URL</code></td><td>URL JDBC do MySQL.</td><td><code>jdbc:mysql://localhost:3306/quizly</code>; criação automática do banco ativada.</td></tr><tr><td><code>MYSQL_USERNAME</code>, <code>MYSQL_PASSWORD</code></td><td>Credenciais do banco.</td><td><code>root</code> e senha definida pelo operador.</td></tr><tr><td><code>QUIZ_LEGACY_DB_PATH</code></td><td>Caminho opcional do SQLite para importação única.</td><td><code>./data/quizly.db</code> dentro de <code>backend</code>.</td></tr>
+      <section class="section" id="configuracao"><p class="eyebrow">12 · Ambiente</p><h2>Variáveis de ambiente</h2><div class="table-wrap"><table><thead><tr><th>Variável</th><th>Uso</th><th>Valor local padrão</th></tr></thead><tbody>
+        <tr><td><code>SERVER_PORT</code></td><td>Porta HTTP do backend.</td><td><code>8081</code></td></tr>
+        <tr><td><code>MYSQL_HOST</code>, <code>MYSQL_PORT</code>, <code>MYSQL_DATABASE</code></td><td>Host, porta e nome do banco. Em conjunto, formam a URL JDBC.</td><td><code>localhost</code>, <code>3306</code>, <code>quizly</code>.</td></tr><tr><td><code>MYSQL_DRIVER_CLASS</code></td><td>Classe do driver JDBC.</td><td><code>com.mysql.cj.jdbc.Driver</code>.</td></tr><tr><td><code>MYSQL_USERNAME</code>, <code>MYSQL_PASSWORD</code></td><td>Credenciais do banco.</td><td>Usuário <code>root</code>; senha fornecida pelo operador.</td></tr><tr><td><code>QUIZ_LEGACY_DB_PATH</code></td><td>Caminho opcional do SQLite para importação única.</td><td><code>./data/quizly.db</code> dentro de <code>backend</code>.</td></tr>
         <tr><td><code>QUIZ_JWT_SECRET</code></td><td>Assinar e validar JWT.</td><td>Chave de desenvolvimento local; configure uma chave própria em ambiente compartilhado.</td></tr>
         <tr><td><code>QUIZ_CORS_ALLOWED_ORIGINS</code></td><td>Origens permitidas para chamar a API.</td><td><code>http://localhost:5173</code>; em produção, use a origem da interface.</td></tr>
         <tr><td><code>QUIZ_RATE_LIMIT_LOGIN_PER_MINUTE</code></td><td>Logins por IP/minuto.</td><td><code>12</code>.</td></tr>
         <tr><td><code>QUIZ_RATE_LIMIT_REGISTER_PER_HOUR</code></td><td>Cadastros por IP/hora.</td><td><code>20</code>.</td></tr>
         <tr><td><code>QUIZ_RATE_LIMIT_ATTEMPT_START_PER_MINUTE</code></td><td>Inícios de quiz tradicional por IP/minuto.</td><td><code>30</code>.</td></tr>
         <tr><td><code>QUIZ_RATE_LIMIT_ATTEMPT_SUBMIT_PER_MINUTE</code></td><td>Envios de quiz tradicional por IP/minuto.</td><td><code>60</code>.</td></tr>
-        <tr><td><code>QUIZ_ADMIN_REGISTRATION_CODE</code></td><td>Autorizar cadastro como ADMIN.</td><td><code>admin</code> por padrão; pode ser substituído por configuração.</td></tr>
+        <tr><td><code>QUIZ_ADMIN_REGISTRATION_CODE</code></td><td>Autorizar solicitação de cadastro como ADMIN.</td><td><code>admin</code> apenas como valor de desenvolvimento; definir um convite forte e privado.</td></tr>
+        <tr><td><code>QUIZ_RATE_LIMIT_*</code></td><td>Limites por IP para login, cadastro e envio/início de tentativas.</td><td>Ver limites individuais em <code>application.properties</code>.</td></tr>
         <tr><td><code>QUIZ_ADMIN_EMAIL</code>, <code>QUIZ_ADMIN_PASSWORD</code></td><td>Opcional: semear uma conta ADMIN inicial.</td><td>Não definidos.</td></tr>
-      </tbody></table></div><p>Porta padrão Spring: <code>8080</code>. A URL da API do Vite é definida em <code>front-end/src/api.ts</code>. Em implantação, configure HTTPS, segredo JWT exclusivo, convite não compartilhado e proteção de backups MySQL.</p></section>
-      <footer class="foot">Quizly · documentação técnica do repositório. A API OpenAPI é a fonte interativa para os contratos efetivamente compilados. Consulte os READMEs do backend e frontend para comandos e detalhes de desenvolvimento.</footer>
+      </tbody></table></div><p>Porta padrão Spring: <code>8081</code>, alterável por <code>SERVER_PORT</code>. A URL da API do Vite é definida em <code>front-end/src/api.ts</code>. A configuração local pode ser carregada de <code>backend/.env</code>; mantenha o arquivo fora do controle de versão. Em implantação, configure HTTPS, segredo JWT exclusivo, convite não compartilhado, origens CORS restritas e backups MySQL protegidos. Os detalhes de saúde do Actuator permanecem protegidos para administradores.</p></section>
+      <footer class="foot">TryhardQuiz · documentação técnica do repositório. A API OpenAPI é a fonte interativa para os contratos efetivamente compilados. Consulte os READMEs do backend e frontend para comandos e detalhes de desenvolvimento.</footer>
     </main>
   </div>
 </body>

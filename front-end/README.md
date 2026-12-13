@@ -1,135 +1,170 @@
-# Quizly — frontend
+# TryhardQuiz — frontend
 
-Aplicação web responsiva do Quizly, uma plataforma para criar e praticar quizzes. O frontend usa React, TypeScript e Vite e consome a API REST Spring Boot do diretório [`../backend`](../backend/README.md).
+Cliente web responsivo da plataforma TryhardQuiz, construído com React e TypeScript. Este guia cobre apenas o frontend: execução, integração HTTP, stack, interface e organização do código. A configuração do banco e da API fica no [README do backend](../backend/README.md).
 
 ## Requisitos
 
 - Node.js 18 ou superior e npm.
-- A API local em `http://localhost:8080` para login, quizzes, favoritos, progresso e demais recursos ligados a dados.
-- Git para clonar o repositório (opcional se você recebeu o projeto como arquivo).
+- Backend acessível em `http://localhost:8081` para login, quizzes, progresso e funcionalidades que persistem dados.
 
-## Início rápido
+## Executar em desenvolvimento
 
-Clone ou extraia o projeto e abra **dois terminais** na pasta raiz `quizz`.
+A partir da raiz do repositório:
 
-### Terminal 1: iniciar a API
+    cd front-end
+    npm ci
+    npm run dev
 
-Siga o [início rápido do backend](../backend/README.md#início-rápido). A API deve ficar disponível em `http://localhost:8080`.
+Abra o endereço que o Vite mostrar (por padrão, `http://localhost:5173`). O Vite encaminha as chamadas `/api` ao backend local em 8081. Mantenha o terminal aberto; encerre o servidor com `Ctrl+C`.
 
-### Terminal 2: iniciar o frontend
+Para iniciar o backend, configurar o banco ou investigar erros de conexão, use as instruções do [README do backend](../backend/README.md).
 
-```powershell
-cd front-end
-npm ci
-npm run dev
-```
+## Configuração de API
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. O frontend fica em execução até você interrompê-lo com `Ctrl+C`.
+O Vite proxy usa `http://localhost:8081` como destino padrão. Copie `.env.example` para `.env.local` quando precisar alterar o destino:
 
-Em macOS/Linux, os mesmos comandos funcionam em um terminal Bash:
+PowerShell:
 
-```bash
-cd front-end
-npm ci
-npm run dev
-```
+    Copy-Item .env.example .env.local
 
-O Vite encaminha automaticamente as chamadas `/api` para `http://localhost:8080`. Se o backend estiver desligado, a página carrega, mas operações que dependem de dados mostrarão erro de conexão.
+macOS/Linux:
 
-## Configuração da API
+    cp .env.example .env.local
 
-O proxy de desenvolvimento tem `http://localhost:8080` como padrão. Para usar outra URL, copie `.env.example` para `.env.local` e ajuste a variável:
+Variáveis disponíveis:
 
-```dotenv
-VITE_API_PROXY_TARGET=http://localhost:8080
-VITE_API_BASE_URL=
-```
+| Variável | Finalidade |
+| --- | --- |
+| `VITE_API_PROXY_TARGET` | Origem da API para o proxy durante `npm run dev`. |
+| `VITE_API_BASE_URL` | Origem absoluta da API em um build hospedado em domínio separado. Deixe vazia quando o frontend e a API usam a mesma origem. |
 
-No PowerShell:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-Em macOS/Linux:
-
-```bash
-cp .env.example .env.local
-```
-
-- `VITE_API_PROXY_TARGET`: destino do proxy usado por `npm run dev`.
-- `VITE_API_BASE_URL`: origem absoluta da API para builds em que frontend e API estão hospedados em domínios diferentes. Deixe vazia quando `/api` for encaminhado pelo mesmo domínio.
-
-Se frontend e API estiverem em origens diferentes, configure também `QUIZ_CORS_ALLOWED_ORIGINS` no backend com a origem exata do frontend. Não coloque segredos no frontend: variáveis `VITE_*` ficam públicas no JavaScript compilado.
+`VITE_*` é incorporado ao JavaScript entregue ao navegador. Não use essas variáveis para guardar senhas, tokens privados ou outras credenciais. Se frontend e API estiverem em origens diferentes, inclua a origem do site em `QUIZ_CORS_ALLOWED_ORIGINS` no backend.
 
 ## Build e pré-visualização
 
-```bash
-npm run build
-npm run preview
-```
+    npm run build
+    npm run preview
 
-`npm run build` executa a checagem de tipos do TypeScript e gera os arquivos estáticos em `dist/`. `npm run preview` serve esse build localmente para conferência; não substitui a API e não é um servidor de produção.
+O build executa `tsc -b` e `vite build`, produzindo os arquivos estáticos em `dist/`. O preview serve esses arquivos localmente e não substitui um servidor de produção nem a API.
 
-## Funcionalidades
+## Funcionalidades da interface
 
-- **Biblioteca:** busca por quizzes, filtros de categoria e dificuldade, autoria dos cards, quizzes mais acessados e capa padrão configurável pelo administrador.
-- **Prática tradicional:** tentativa de quiz para contas registradas, temporizador, pontuação e explicações ao concluir.
-- **Modo Reel e TryHard Reel:** sequência de perguntas por categoria; no modo TryHard a distribuição de perguntas se adapta aos erros recentes.
-- **Revisão de erros:** questões erradas ficam disponíveis para praticar novamente; responder corretamente as remove da fila.
-- **Progresso pessoal:** aproveitamento por categoria, atividade recente e sugestões de quizzes.
-- **Desafio diário:** quiz diário compartilhado, acompanhamento de sequência e bônus de XP ao concluir.
-- **Quizz100 e Top 100:** páginas públicas para os quizzes mais acessados e jogadores com maiores combos, incluindo fotos de perfil no ranking.
-- **Conta e perfil:** avatar, cargo, XP, recompensas, temas, escala do texto e modo de alto contraste. Os controles de texto do perfil vão de 80% a 150%.
-- **Guia de boas-vindas:** após criar a conta, um tour conduz o usuário pelos itens da biblioteca, modos de jogo, progresso e perfil, destacando um elemento por vez. Administradores também veem as ferramentas administrativas. O guia pode ser pulado e reaberto pela opção **Refazer o guia** no menu de perfil.
-- **Perfil público:** foto e capa, biografia, links sociais, quizzes publicados, maior combo e recompensas do jogador.
-- **Favoritos e estúdio:** favoritos e criação/edição dos próprios quizzes exigem login.
-- **Recursos administrativos:** painel e gráficos globais, busca e edição de quizzes, denúncias, configurações da capa padrão e comunicados do sistema.
+### Catálogo e jogo
 
-O frontend controla a apresentação e a navegação. A API continua sendo responsável por autenticação, permissões, XP e validação dos dados.
+- Busca no catálogo por título e filtros de categoria e dificuldade; exibição de quizzes populares e favoritos.
+- Fluxo de quiz com temporizador, barra de progresso, feedback, explicações e revisão de respostas no resultado.
+- Modo Reel e TryHard Reel adaptativo, Modo sobrevivência de três vidas e Boss Quiz com 20 questões.
+- Criador de Trilha de Quizzes com seleção e execução sequencial.
+- Geração local de PDF do resultado, com opção de download e compartilhamento quando o navegador oferece suporte.
 
-## Temas e acessibilidade
+### Aprendizagem e perfil
 
-O padrão visual escolhido inicialmente é **TryHard Quiz**; o menu também permite selecionar **Default** e outras paletas. O modo claro/escuro e o alto contraste são controles separados. As preferências visuais são salvas no navegador.
+- Dashboard pessoal, estatísticas, atividade, recomendações, revisão de erros e desafio diário com sequência e XP.
+- Diagnóstico sem nota, relatório de pontos fortes, domínio parcial, lacunas, recomendações e nível inicial.
+- Mapa de domínio por matéria e assuntos com baixa precisão; árvore de progressão com níveis por matéria.
+- Perfil configurável e menu agrupado por categorias, portfólio público, conquistas e histórico competitivo.
+- Ranking Top 100 por temporada, Top Quizzes e consulta ao histórico permanente de temporadas.
 
-A interface inclui navegação por teclado, link para pular ao conteúdo, foco visível, rótulos para controles, mensagens de estado e layouts ajustados para desktop, tablet e celular. Animações respeitam `prefers-reduced-motion`.
+### Professor, comunidade e grupos
 
-## Estrutura do código
+- Painel de turmas com convite por código, atribuição de quizzes, análise de desempenho por aluno e matéria, evolução coletiva e sinais observáveis de engajamento.
+- Pré-visualização de trilhas para impressão presencial e gabarito opcional.
+- Fórum com postagens vinculadas a perfis, comentários e respostas encadeadas, denúncia de conteúdo.
+- Salas cooperativas, duelos jogador contra jogador e equipes; quiz, trilha, Reel e TryHard em turnos, placar e feedback compartilhados, chat, troca de lugar e habilidade Anjo da Guarda.
 
-```text
-src/
-├── App.tsx                 # navegação e fluxo da biblioteca e quizzes
-├── api.ts                  # chamadas HTTP e token Bearer
-├── AuthDialog.tsx          # cadastro e login
-├── Dashboard.tsx           # painel pessoal
-├── Profile.tsx             # dados, avatar, capa e recompensas
-├── PublicProfile.tsx       # perfil público do jogador
-├── ReviewMistakes.tsx      # revisão de questões erradas
-├── LearningInsights.tsx    # atividade e progresso por categoria
-├── DailyChallenge.tsx      # desafio diário e sequência
-├── Reels.tsx               # Reel e TryHard Reel
-├── AdminDashboard.tsx      # painel administrativo
-├── AdminStudio.tsx         # criação e edição de quizzes
-├── AdminReports.tsx        # análise de denúncias
-├── AdminNotifications.tsx  # criação de comunicados
-└── style.css               # temas, componentes e layouts responsivos
-```
+### Administração
 
-## Solução de problemas
+- Dashboard com navegação lateral, indicadores e registros paginados; pesquisa e edição de perfis de jogadores.
+- Gerenciamento de quizzes e categorias, aprovação de quizzes, configurações de capa, temporadas e reinício de rankings.
+- Moderação de denúncias, auditoria, notificações globais e painel de saúde do backend.
 
-### A página abre, mas os quizzes não carregam
+O frontend apresenta os fluxos e envia as solicitações. A API continua responsável por autenticação, autorização, cálculo de XP, validação de respostas e persistência.
 
-Confirme que o backend está rodando em `http://localhost:8080`. Verifique também `VITE_API_PROXY_TARGET` e reinicie o Vite depois de alterar `.env.local`.
+## Design system
 
-### Erro de CORS
+### Tipografia
 
-Para desenvolvimento local, o backend permite `http://localhost:5173` por padrão. Se o Vite usar outra porta/origem, atualize `QUIZ_CORS_ALLOWED_ORIGINS` no backend.
+A família principal é `Inter`, com fallback para `"Segoe UI"`, `Roboto` e `Arial`, sem dependência de uma fonte remota. A escala de texto acessível pode variar de 80% a 150%; a preferência é guardada localmente.
 
-### Login ou cadastro retorna erro
+### Tema padrão e tokens visuais
 
-Confira se o banco pode ser criado/escrito em `backend/data/quizly.db`, se API e frontend estão usando as URLs corretas e se a senha atende às regras descritas no [README do backend](../backend/README.md#autenticação-cargos-e-validações). O cadastro ADMIN também exige o código configurado no servidor; o padrão local é `admin`.
+O tema inicial é **TryhardQuiz** em modo escuro. O tema e a alternância claro/escuro são controles separados. A paleta TryhardQuiz usa como referências:
+
+| Token visual | Cor |
+| --- | --- |
+| Fundo da aplicação | `#0b0b0d` |
+| Superfícies principais | `#111114` e `#18181d` |
+| Texto principal | `#f5f5f6` |
+| Texto secundário | `#a1a1aa` |
+| Cor principal e estados de ação | `#e32636` |
+| Realce da ação | `#ff4655` |
+| Destaque secundário | `#f2b93b` |
+
+O seletor oferece também Default, Clássico, Cupcake, Bumblebee, Emerald, Nord, Retro, Synthwave e Forest. Os temas usam propriedades CSS para cores de texto, fundo, superfície, borda, foco e estado. Tema, contraste e modo claro/escuro são salvos no `localStorage`. O hover dos ícones sociais do rodapé usa `#e32636`.
+
+### Layout, interação e acessibilidade
+
+- Estilos específicos estão centralizados principalmente em `src/style.css`; Tailwind CSS também está configurado.
+- A interface adapta navegação, tabelas, formulários, cartões e painéis a telas estreitas e largas. O documento aceita viewport mínimo de 320 px.
+- As animações usam CSS e respeitam `prefers-reduced-motion`; não há dependência de animação dedicada.
+- Há link para saltar ao conteúdo, foco visível, rótulos, estados anunciados e controles por teclado. O alto contraste é independente do tema.
+- Use os tokens CSS existentes e os componentes/padrões da aplicação ao adicionar telas. Evite cores fixas quando já houver token semântico apropriado.
+
+## Tecnologias e bibliotecas
+
+| Tecnologia | Uso |
+| --- | --- |
+| React `18.3` e React DOM | Interface e composição de componentes. |
+| TypeScript `5.6` | Tipos e checagem estática durante o build. |
+| Vite `6` | Servidor de desenvolvimento e empacotamento. |
+| Tailwind CSS `3.4`, PostCSS e Autoprefixer | Utilitários e processamento de estilos. |
+| Lucide React | Ícones. |
+| Recharts | Gráficos do dashboard e dos painéis. |
+
+A interface usa componentes React próprios e CSS do projeto. O seletor de tema e a navegação interna não dependem de uma biblioteca de componentes ou de roteamento externo: o estado de telas é coordenado em `App.tsx`.
+
+## Estrutura principal
+
+    src/
+      App.tsx                  navegação, catálogo, jogo e integração de telas
+      api.ts                   cliente HTTP e token Bearer
+      AuthDialog.tsx           login e cadastro
+      Dashboard.tsx            painel pessoal
+      Profile.tsx              perfil e preferências
+      ProfileMenu.tsx          menu de perfil por categorias
+      PublicProfile.tsx        perfil público e portfólio
+      KnowledgeMap.tsx         mapa de domínio
+      ProgressionTree.tsx      progressão por matéria
+      DiagnosticMode.tsx       avaliação e relatório diagnóstico
+      LearningInsights.tsx     atividade e recomendações
+      ReviewMistakes.tsx       fila de revisão
+      DailyChallenge.tsx       desafio diário
+      Reels.tsx                Reel, TryHard, Sobrevivência e Boss Quiz
+      QuizTrail.tsx            seleção e execução de trilhas
+      GroupLearning.tsx         salas e jogos em grupo
+      TeacherMode.tsx          turmas e painel pedagógico
+      ForumPage.tsx            fórum
+      AdminDashboard.tsx       painel administrativo
+      AdminStudio.tsx          editor e gestão de quizzes
+      AdminMonitoring.tsx      saúde operacional exibida no admin
+      AdminReports.tsx         moderação de denúncias
+      AdminQuizCategories.tsx  gestão de categorias
+      AdminQuizApprovals.tsx   aprovação de quizzes
+      style.css                tokens, temas, componentes e breakpoints
+
+## Scripts disponíveis
+
+O `package.json` configura `npm run dev`, `npm run build` e `npm run preview`. Não há script de lint ou de testes automatizados de interface configurado neste pacote; `npm run build` checa os tipos TypeScript e empacota o frontend.
+
+## Diagnóstico de problemas
+
+- **Catálogo sem dados:** confira se o backend está ativo na porta 8081 e se `VITE_API_PROXY_TARGET` aponta para ele. Reinicie o Vite após alterar `.env.local`.
+- **Erro de CORS:** em desenvolvimento, o backend permite por padrão `http://localhost:5173`; para outra origem, altere `QUIZ_CORS_ALLOWED_ORIGINS` no servidor.
+- **Falha de login:** verifique a resposta da API e os campos de cadastro. Para conta ADMIN, o servidor exige o código de convite configurado no backend.
+- **Rota protegida retorna 401/403:** confirme o login e o papel/permissão da conta. Os detalhes das rotas estão na documentação técnica da API.
 
 ## Documentação relacionada
 
-- [README do backend: instalação, configuração, banco e endpoints](../backend/README.md)
-- [Manual técnico interativo da API](../backend/src/main/resources/static/docs/index.html) — disponível com a API ligada em `http://localhost:8080/docs/`.
+- [Manual técnico e guia de usabilidade](http://localhost:8081/docs/).
+- [README do backend](../backend/README.md).
+- [Swagger UI](http://localhost:8081/swagger-ui/index.html).

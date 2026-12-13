@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCheck, ExternalLink, FileText, Flag, Search, ShieldCheck, UserRound, XCircle } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
+import AdminInfoTooltip from './AdminInfoTooltip';
 
 type Status = 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ALL';
 type TargetType = 'QUIZ' | 'PLAYER' | 'POST' | 'ALL';
@@ -53,13 +54,13 @@ export default function AdminReports({ onClose, onOpenPlayer, onEditQuiz }: { on
   return <main id="main-content" tabIndex={-1} className="admin-reports-page">
     <Breadcrumbs items={[{label:'Painel administrativo',onSelect:onClose},{label:'Denúncias'}]} />
     <button className="back-link" type="button" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Voltar ao painel administrativo</button>
-    <header className="admin-reports-heading"><div><span className="eyebrow"><ShieldCheck size={16} aria-hidden="true" /> MODERAÇÃO DA COMUNIDADE</span><h1>Denúncias</h1><p>Analise relatos sobre quizzes, perfis e postagens do fórum, registre a decisão e mantenha a comunidade segura.</p></div></header>
+    <header className="admin-reports-heading"><div><span className="eyebrow"><ShieldCheck size={16} aria-hidden="true" /> MODERAÇÃO DA COMUNIDADE</span><h1>Denúncias<AdminInfoTooltip text="Cada denúncia é um relato enviado por um jogador sobre um quiz, perfil ou postagem. A decisão administrativa fica registrada para consulta." /></h1><p>Analise relatos sobre quizzes, perfis e postagens do fórum, registre a decisão e mantenha a comunidade segura.</p></div></header>
     <section className="report-summary-grid" aria-label="Resumo de denúncias">
-      <article><strong>{summary.open}</strong><span>Abertas</span></article><article><strong>{summary.resolved}</strong><span>Resolvidas</span></article><article><strong>{summary.dismissed}</strong><span>Descartadas</span></article><article><strong>{summary.total}</strong><span>Total recebido</span></article>
+      <article><strong>{summary.open}</strong><span>Abertas<AdminInfoTooltip text="Denúncias que ainda aguardam análise de um administrador." /></span></article><article><strong>{summary.resolved}</strong><span>Resolvidas<AdminInfoTooltip text="Denúncias analisadas e marcadas como resolvidas." /></span></article><article><strong>{summary.dismissed}</strong><span>Descartadas<AdminInfoTooltip text="Denúncias analisadas e consideradas improcedentes ou sem ação necessária." /></span></article><article><strong>{summary.total}</strong><span>Total recebido<AdminInfoTooltip text="Todas as denúncias registradas, independentemente do estado atual." /></span></article>
     </section>
     <form className="report-filters" onSubmit={event=>{event.preventDefault();setAppliedSearch(search.trim());}}>
-      <label htmlFor="report-status-filter">Situação<select id="report-status-filter" value={status} onChange={event=>{setPageIndex(0);setStatus(event.target.value as Status);}}><option value="OPEN">Em análise</option><option value="ALL">Todas</option><option value="RESOLVED">Resolvidas</option><option value="DISMISSED">Descartadas</option></select></label>
-      <label htmlFor="report-type-filter">Tipo<select id="report-type-filter" value={type} onChange={event=>{setPageIndex(0);setType(event.target.value as TargetType);}}><option value="ALL">Todos</option><option value="QUIZ">Quizzes</option><option value="PLAYER">Jogadores</option><option value="POST">Postagens do fórum</option></select></label>
+      <label htmlFor="report-status-filter">Situação<AdminInfoTooltip text="Filtra a fila por denúncias em análise, resolvidas, descartadas ou por todos os estados." /><select id="report-status-filter" value={status} onChange={event=>{setPageIndex(0);setStatus(event.target.value as Status);}}><option value="OPEN">Em análise</option><option value="ALL">Todas</option><option value="RESOLVED">Resolvidas</option><option value="DISMISSED">Descartadas</option></select></label>
+      <label htmlFor="report-type-filter">Tipo<AdminInfoTooltip text="Filtra pelo conteúdo denunciado: quiz, perfil de jogador ou postagem do fórum." /><select id="report-type-filter" value={type} onChange={event=>{setPageIndex(0);setType(event.target.value as TargetType);}}><option value="ALL">Todos</option><option value="QUIZ">Quizzes</option><option value="PLAYER">Jogadores</option><option value="POST">Postagens do fórum</option></select></label>
       <label className="report-search" htmlFor="report-search"><span>Buscar</span><div><Search size={16} aria-hidden="true"/><input id="report-search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Nome, motivo ou detalhes" /></div></label>
       <button type="submit" className="primary-btn" onClick={()=>setPageIndex(0)}>Aplicar busca</button>
     </form>

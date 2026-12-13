@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1480" height="990" viewBox="0 0 1480 990" role="img" aria-labelledby="title desc">
-  <title id="title">Modelo relacional MySQL do Quizly</title>
+  <title id="title">Modelo relacional MySQL do TryhardQuiz</title>
   <desc id="desc">Diagrama em domínios mostrando usuários, quizzes, turmas, atividades, temporadas, salas, notificações e moderação com suas tabelas de relacionamento.</desc>
   <defs>
     <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#090e18"/></linearGradient>
@@ -10,7 +10,7 @@
     </style>
   </defs>
   <rect width="1480" height="990" rx="24" fill="url(#bg)"/>
-  <text x="48" y="58" class="title">Quizly · Modelo relacional MySQL</text>
+  <text x="48" y="58" class="title">TryhardQuiz · Modelo relacional MySQL</text>
   <text x="48" y="86" class="sub">Domínios, tabelas e principais vínculos por chave estrangeira</text>
   <g transform="translate(48 124)">
     <rect class="group" width="290" height="478" rx="16"/><text x="20" y="32" class="gtitle">CONTAS E PERFIL</text>

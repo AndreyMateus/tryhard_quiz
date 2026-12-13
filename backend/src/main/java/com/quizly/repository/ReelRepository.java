@@ -39,7 +39,7 @@ public class ReelRepository {
     }
 
     public java.util.Map<String,Integer> adaptiveCategoryPressure(String sessionId) {
-        List<String[]> recent=jdbc.query("SELECT q.category,a.is_correct FROM reel_answers a JOIN quizzes q ON q.id=a.quiz_id WHERE a.session_id=? ORDER BY a.rowid DESC LIMIT 30",(rs,n)->new String[]{rs.getString("category"),String.valueOf(rs.getInt("is_correct"))},sessionId);
+        List<String[]> recent=jdbc.query("SELECT q.category,a.is_correct FROM reel_answers a JOIN quizzes q ON q.id=a.quiz_id WHERE a.session_id=? ORDER BY a.answered_at DESC,a.id DESC LIMIT 30",(rs,n)->new String[]{rs.getString("category"),String.valueOf(rs.getInt("is_correct"))},sessionId);
         java.util.Collections.reverse(recent);
         java.util.Map<String,Integer> pressure=new java.util.HashMap<>();
         for(String[] answer:recent) {
@@ -102,7 +102,7 @@ public class ReelRepository {
 
     public void saveAnswer(String id,String sessionId,String userId,AnswerMaterial answer,String selectedOptionId,boolean correct,int combo,int experience,int timeTaken) {
         jdbc.update("INSERT INTO reel_answers(id,session_id,quiz_id,question_id,question_text,selected_option_id,selected_answer,correct_answer,explanation,is_correct,combo_after,xp_awarded,time_taken_seconds,answered_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)",id,sessionId,answer.quizId(),answer.questionId(),answer.questionText(),selectedOptionId,answer.selectedAnswer(),answer.correctAnswer(),answer.explanation()==null?"":answer.explanation(),correct?1:0,combo,experience,timeTaken);
-        int changed=jdbc.update("UPDATE reel_sessions SET total_questions=total_questions+1,correct_count=correct_count+?,incorrect_count=incorrect_count+?,current_combo=?,best_combo=MAX(best_combo,?),total_experience=total_experience+?,current_question_id=NULL,last_question_id=? WHERE id=? AND user_id=? AND status='OPEN' AND current_question_id=?",
+        int changed=jdbc.update("UPDATE reel_sessions SET total_questions=total_questions+1,correct_count=correct_count+?,incorrect_count=incorrect_count+?,current_combo=?,best_combo=GREATEST(best_combo,?),total_experience=total_experience+?,current_question_id=NULL,last_question_id=? WHERE id=? AND user_id=? AND status='OPEN' AND current_question_id=?",
             correct?1:0,correct?0:1,combo,combo,experience,answer.questionId(),sessionId,userId,answer.questionId());
         if(changed==0) throw new IllegalStateException("A pergunta atual desta sessão mudou. Atualize o modo Reel e tente novamente.");
     }

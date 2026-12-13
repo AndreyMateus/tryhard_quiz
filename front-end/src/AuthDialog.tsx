@@ -59,7 +59,7 @@ export default function AuthDialog({ onClose, onAuthenticated }: { onClose: () =
     <section className="auth-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-description">
       <button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar janela"><X size={19} aria-hidden="true" /></button>
       <span className="dialog-icon" aria-hidden="true">{mode === 'login' ? <LogIn size={21} /> : <UserPlus size={21} />}</span>
-      <span className="eyebrow">QUIZLY · ÁREA DO ALUNO</span>
+      <span className="eyebrow">TRYHARDQUIZ · ÁREA DO ALUNO</span>
       <h2 id="auth-title">{mode === 'login' ? 'Entre na sua conta' : 'Crie sua conta'}</h2>
       <p id="auth-description">Acompanhe seu histórico, guarde favoritos e crie quizzes para a comunidade.</p>
       <form onSubmit={submit}>

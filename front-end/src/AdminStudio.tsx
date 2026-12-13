@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { ArrowLeft, Edit3, Plus, PlusCircle, Search, Trash2 } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
+import AdminInfoTooltip from './AdminInfoTooltip';
 
 type OptionDraft = { text: string; correct: boolean };
 type QuestionDraft = { text: string; explanation: string; options: OptionDraft[] };
@@ -42,6 +43,7 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
+  const [categories, setCategories] = useState<string[]>([]);
   const [difficulty, setDifficulty] = useState<'Fácil' | 'Médio' | 'Difícil'>('Fácil');
   const [time, setTime] = useState(20);
   const [coverDataUrl, setCoverDataUrl] = useState<string | null>(null);
@@ -63,6 +65,13 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
   };
 
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    apiFetch('/api/categories').then(async response => {
+      if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível carregar as categorias.'));
+      setCategories(await response.json() as string[]);
+    }).catch(reason => setError(reason instanceof Error ? reason.message : 'Não foi possível carregar as categorias.'));
+  }, []);
 
   const updateQuestion = (questionIndex: number, patch: Partial<QuestionDraft>) => {
     setQuestions(current => current.map((question, index) => index === questionIndex ? { ...question, ...patch } : question));
@@ -167,7 +176,7 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
   return <main id="main-content" tabIndex={-1} className="admin-page">
     <Breadcrumbs items={scope === 'admin' ? [{ label: 'Painel administrativo', onSelect: onClose }, { label: 'Editor de quizzes' }] : [{ label: 'Meu painel', onSelect: onClose }, { label: 'Meus quizzes' }]} />
     <button className="back-link" type="button" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> {scope === 'admin' ? 'Voltar ao painel admin' : 'Voltar ao painel'}</button>
-    <div className="admin-heading"><div><span className="eyebrow">{scope === 'admin' ? 'ÁREA ADMINISTRATIVA' : 'MEU ESPAÇO'}</span><h1>{scope === 'admin' ? 'Editor de quizzes' : 'Meus quizzes'}</h1><p>Crie e gerencie quizzes. Eles ficam salvos e aparecem na biblioteca.</p></div></div>
+    <div className="admin-heading"><div><span className="eyebrow">{scope === 'admin' ? 'ÁREA ADMINISTRATIVA' : 'MEU ESPAÇO'}</span><h1>{scope === 'admin' ? 'Editor de quizzes' : 'Meus quizzes'}{scope === 'admin'&&<AdminInfoTooltip text="Área para criar, revisar e editar quizzes da biblioteca. O estado de publicação pode depender da configuração de aprovação da comunidade." />}</h1><p>Crie e gerencie quizzes. Eles ficam salvos e aparecem na biblioteca.</p></div></div>
 
     <div className="admin-layout">
       <form className="studio-form" onSubmit={saveQuiz} aria-labelledby="studio-form-heading">
@@ -193,7 +202,7 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
           </div>
         </section>
         <div className="studio-fields">
-          <label htmlFor="quiz-category">Categoria<input id="quiz-category" required maxLength={60} value={category} onChange={event => setCategory(event.target.value)} placeholder="Ex.: História" /></label>
+          <label htmlFor="quiz-category">Categoria{scope==='admin'&&<AdminInfoTooltip text="A categoria organiza o quiz no catálogo. As opções são gerenciadas pelos administradores; uma categoria desativada pode aparecer apenas ao editar um quiz existente." />}<select id="quiz-category" required value={category} onChange={event => setCategory(event.target.value)}><option value="">Selecione uma categoria</option>{category&&!categories.some(item=>item.toLocaleLowerCase('pt-BR')===category.toLocaleLowerCase('pt-BR'))&&<option value={category}>{category} · categoria desativada</option>}{categories.map(item=><option key={item} value={item}>{item}</option>)}</select></label>
           <label htmlFor="quiz-difficulty">Dificuldade<select id="quiz-difficulty" value={difficulty} onChange={event => setDifficulty(event.target.value as 'Fácil' | 'Médio' | 'Difícil')}><option>Fácil</option><option>Médio</option><option>Difícil</option></select></label>
           <label htmlFor="quiz-time">Segundos por pergunta<input id="quiz-time" type="number" min={5} max={180} value={time} onChange={event => setTime(Number(event.target.value))} /></label>
         </div>
@@ -219,13 +228,13 @@ export default function AdminStudio({ onClose, onChanged, scope = 'admin', initi
       </form>
 
       <aside className="studio-list" aria-labelledby="studio-list-heading">
-        <h2 id="studio-list-heading">{scope === 'admin' ? 'Quizzes da biblioteca' : 'Seus quizzes'} <span>{quizSearch ? `${filteredQuizzes.length}/${quizzes.length}` : quizzes.length}</span></h2>
+        <h2 id="studio-list-heading">{scope === 'admin' ? 'Quizzes da biblioteca' : 'Seus quizzes'} <span>{quizSearch ? `${filteredQuizzes.length}/${quizzes.length}` : quizzes.length}</span>{scope==='admin'&&<AdminInfoTooltip text="Quantidade de quizzes carregados na biblioteca. Quando uma busca está preenchida, a contagem mostra resultados encontrados sobre o total carregado." />}</h2>
         <label className="studio-list-search" htmlFor="studio-quiz-search"><Search size={17} aria-hidden="true" /><input id="studio-quiz-search" type="search" value={quizSearch} onChange={event => setQuizSearch(event.target.value)} placeholder="Buscar por título, autor, categoria ou descrição" /></label>
         {error && !quizzes.length && <p className="form-error" role="status">{error}</p>}
         {!error && !quizzes.length && <p className="studio-list-empty">Nenhum quiz publicado ainda.</p>}
         {quizzes.length > 0 && filteredQuizzes.length === 0 && <p className="studio-list-empty" role="status">Nenhum quiz corresponde à busca.</p>}
         {filteredQuizzes.map(quiz => <article key={quiz.id}>
-          <div><b>{quiz.title}</b><small className="studio-quiz-author">Por {quiz.authorName || 'Quizly'}</small><small>{quiz.category} · {quiz.questionCount} perguntas</small><small className={'studio-quiz-status '+quiz.approvalStatus.toLowerCase()}>{quiz.approvalStatus==='PENDING'?'Aguardando aprovação':quiz.approvalStatus==='REJECTED'?'Recusado · edite para reenviar':'Publicado'}</small></div>
+          <div><b>{quiz.title}</b><small className="studio-quiz-author">Por {quiz.authorName || 'TryhardQuiz'}</small><small>{quiz.category} · {quiz.questionCount} perguntas</small><small className={'studio-quiz-status '+quiz.approvalStatus.toLowerCase()}>{quiz.approvalStatus==='PENDING'?'Aguardando aprovação':quiz.approvalStatus==='REJECTED'?'Recusado · edite para reenviar':'Publicado'}</small></div>
           <div className="studio-row-actions"><button type="button" onClick={() => void edit(quiz.id)} aria-label={'Editar ' + quiz.title}><Edit3 size={17} aria-hidden="true" /></button><button type="button" onClick={() => void remove(quiz.id)} aria-label={'Excluir ' + quiz.title}><Trash2 size={17} aria-hidden="true" /></button></div>
         </article>)}
       </aside>

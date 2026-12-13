@@ -1,4 +1,4 @@
-# Melhorias e pendências do Quizly
+# Melhorias e pendências do TryhardQuiz
 
 Revisão atualizada em 17/11/2026. O código foi conferido no backend, frontend, banco SQLite, configuração e documentação.
 

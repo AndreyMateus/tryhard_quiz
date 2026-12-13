@@ -9,9 +9,9 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @OpenAPIDefinition(info = @Info(
-    title = "Quizly API",
+    title = "TryhardQuiz API",
     version = "1.0.0",
-    description = "API REST do Quizly para autenticação, quizzes, tentativas, modo Reel, progresso e administração.",
+    description = "API REST do TryhardQuiz para autenticação, quizzes, tentativas, modos de jogo, progresso e administração.",
     contact = @Contact(name = "Documentação do projeto")))
 @SecurityScheme(name = "BearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class OpenApiConfig {}

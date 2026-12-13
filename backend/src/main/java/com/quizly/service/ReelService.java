@@ -7,10 +7,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
-import java.util.Set;
 
 @Service
 public class ReelService {
@@ -49,18 +50,31 @@ public class ReelService {
             if(category==null||category.isBlank()||category.length()>60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Categoria inválida");
             categories.add(category.trim());
         }
-        Set<String> available=new HashSet<>(jdbc.queryForList("SELECT DISTINCT category FROM quizzes WHERE published=1",String.class));
+        Map<String,String> available=new LinkedHashMap<>();
+        jdbc.queryForList("SELECT DISTINCT category FROM quizzes WHERE published=1 ORDER BY category",String.class)
+            .stream().filter(category->category!=null&&!category.isBlank())
+            .forEach(category->available.putIfAbsent(normalizeCategory(category),category.trim()));
         if(survival||boss) {
             categories.clear();
-            categories.addAll(jdbc.queryForList("SELECT DISTINCT category FROM quizzes WHERE published=1 ORDER BY category",String.class));
+            categories.addAll(available.values());
         } else {
             if(categories.size()>10) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Escolha até 10 categorias para o modo Reel");
-            if(!available.containsAll(categories)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Uma ou mais categorias não estão disponíveis");
+            LinkedHashSet<String> canonicalCategories=new LinkedHashSet<>();
+            for(String category:categories) {
+                String canonical=available.get(normalizeCategory(category));
+                if(canonical==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Uma ou mais categorias não estão disponíveis");
+                canonicalCategories.add(canonical);
+            }
+            categories=canonicalCategories;
         }
         if(categories.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Não há categorias com quizzes publicados");
         String sessionId=reels.newId();
         reels.createSession(sessionId,userId,List.copyOf(categories),mode);
         return view(requireSession(sessionId,userId));
+    }
+
+    private String normalizeCategory(String category) {
+        return category.trim().toLowerCase(Locale.ROOT);
     }
 
     @Transactional

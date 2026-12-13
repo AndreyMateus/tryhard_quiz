@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpenCheck, Check, ChevronDown, CircleAlert, Clock3, X } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
+import AdminInfoTooltip from './AdminInfoTooltip';
 
 type PendingQuiz={id:string;title:string;description:string;category:string;difficulty:string;authorId:string|null;authorName:string|null;questionCount:number;createdAt:string};
 type QuizDetails={id:string;title:string;questions:{id:string;text:string;explanation:string;options:{id:string;text:string;correct:boolean}[]}[]};
@@ -57,10 +58,10 @@ export default function AdminQuizApprovals(){
   };
 
   return <section className="admin-quiz-approval" aria-labelledby="quiz-approval-title">
-    <header className="admin-quiz-approval-heading"><span className="admin-quiz-approval-icon"><BookOpenCheck size={20} aria-hidden="true"/></span><div><span className="eyebrow">CONTROLE DE PUBLICAÇÃO</span><h2 id="quiz-approval-title">Aprovação de quizzes</h2><p>Controle se quizzes criados pela comunidade precisam ser revisados antes de aparecer na biblioteca.</p></div></header>
+    <header className="admin-quiz-approval-heading"><span className="admin-quiz-approval-icon"><BookOpenCheck size={20} aria-hidden="true"/></span><div><span className="eyebrow">CONTROLE DE PUBLICAÇÃO</span><h2 id="quiz-approval-title">Aprovação de quizzes<AdminInfoTooltip text="Quando ativada, a regra mantém novos quizzes da comunidade privados até a revisão. Quizzes pendentes continuam na fila mesmo que a regra seja desligada." /></h2><p>Controle se quizzes criados pela comunidade precisam ser revisados antes de aparecer na biblioteca.</p></div></header>
     <div className="admin-quiz-approval-setting"><div><strong>Exigir aprovação administrativa</strong><small>{enabled?'Novos quizzes ficam privados até a aprovação de um admin. Os que já estão pendentes continuam na fila.':'Novos quizzes são publicados automaticamente. Os que já estão pendentes continuam na fila até a revisão.'}</small></div><button className={'profile-switch-btn '+(enabled?'active':'')} type="button" role="switch" aria-checked={enabled} aria-label="Exigir aprovação de quizzes da comunidade" disabled={saving} onClick={()=>void toggle()}><span className="profile-switch-thumb"/></button></div>
     {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}
-    <div className="admin-pending-quizzes-heading"><div><h3>Quizzes aguardando análise</h3><span>{pending.length} pendente{pending.length===1?'':'s'}</span></div><button className="table-action" type="button" onClick={()=>void loadPending().catch(reason=>setError(reason instanceof Error?reason.message:'Falha ao atualizar a fila.'))}>Atualizar fila</button></div>
+    <div className="admin-pending-quizzes-heading"><div><h3>Quizzes aguardando análise<AdminInfoTooltip text="Quizzes enviados por jogadores enquanto a aprovação está ativa. Aprovar publica o quiz; recusar impede sua publicação." /></h3><span>{pending.length} pendente{pending.length===1?'':'s'}</span></div><button className="table-action" type="button" onClick={()=>void loadPending().catch(reason=>setError(reason instanceof Error?reason.message:'Falha ao atualizar a fila.'))}>Atualizar fila</button></div>
     {!pending.length?<div className="admin-pending-empty"><Check size={18} aria-hidden="true"/><span>Nenhum quiz aguardando aprovação.</span></div>:<div className="admin-pending-list">{pending.map(quiz=><article className="admin-pending-quiz" key={quiz.id}>
       <header><div><span className="admin-pending-status"><Clock3 size={13} aria-hidden="true"/> Aguardando análise</span><h4>{quiz.title}</h4><p>{quiz.description}</p></div><span className="admin-pending-count">{quiz.questionCount} questão{quiz.questionCount===1?'':'ões'}</span></header>
       <div className="admin-pending-meta"><span>{quiz.category} · {quiz.difficulty}</span><span>Por {quiz.authorName||'Conta removida'}</span><time>{dateLabel(quiz.createdAt)}</time></div>
