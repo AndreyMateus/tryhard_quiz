@@ -7,10 +7,12 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -151,6 +153,20 @@ public class AdminDashboardController {
             (rs,row)->{int xp=rs.getInt("experience");return new PlayerProfile(rs.getString("id"),rs.getString("name"),rs.getString("email"),Math.min(75,xp/100+1),xp,rs.getString("avatar_data_url"),rs.getString("public_cover_data_url"),rs.getString("public_bio"),rs.getString("instagram_url"),rs.getString("youtube_url"),rs.getString("twitch_url"),rs.getString("equipped_border"),rs.getString("equipped_font"));},id);
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Jogador não encontrado");
         return rows.get(0);
+    }
+
+    @DeleteMapping("/users/{id}")
+    @Operation(summary = "Remover uma conta de jogador")
+    @Transactional
+    public org.springframework.http.ResponseEntity<Void> removePlayer(@PathVariable String id,Authentication authentication) {
+        List<String> roles=jdbc.query("SELECT role FROM users WHERE id=?",(rs,row)->rs.getString("role"),id);
+        if(roles.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Jogador não encontrado");
+        if("ADMIN".equals(roles.get(0))) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Contas administrativas não podem ser removidas por esta opção");
+        String actorId=null;
+        if(authentication!=null&&authentication.getPrincipal() instanceof com.quizly.service.TokenService.Claims claims) actorId=claims.id();
+        audit.record(actorId,"ADMIN","ADMIN_PLAYER_REMOVED","USER",id,"Conta de jogador removida pelo painel administrativo");
+        jdbc.update("DELETE FROM users WHERE id=?",id);
+        return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/users/{id}")
@@ -335,23 +351,24 @@ public class AdminDashboardController {
     private List<CategoryPerformance> categoryPerformance() {
         LocalDate today=LocalDate.now(reportingZone);
         DateRange period=new DateRange(dateRange(today.minusDays(6)).start(),dateRange(today).end());
-        return jdbc.query("""
-            SELECT categories.category,
+        List<CategoryPerformance> measured=jdbc.query("""
+            SELECT q.category,
               COALESCE(SUM(CASE WHEN a.action IN ('QUIZ_ANSWER_CORRECT','REEL_ANSWER_CORRECT') THEN 1 ELSE 0 END),0) correct_answers,
               COALESCE(SUM(CASE WHEN a.action IN ('QUIZ_ANSWER_INCORRECT','REEL_ANSWER_INCORRECT') THEN 1 ELSE 0 END),0) incorrect_answers
-            FROM (
-              SELECT name AS category FROM quiz_categories
-              UNION
-              SELECT DISTINCT category FROM quizzes WHERE category IS NOT NULL AND TRIM(category)<>''
-            ) AS categories
-            LEFT JOIN quizzes q ON q.category=categories.category
+            FROM quizzes q
             LEFT JOIN questions question ON question.quiz_id=q.id
             LEFT JOIN audit_logs a ON a.resource_type='QUESTION' AND a.resource_id=question.id
               AND a.action IN ('QUIZ_ANSWER_CORRECT','QUIZ_ANSWER_INCORRECT','REEL_ANSWER_CORRECT','REEL_ANSWER_INCORRECT')
               AND a.created_at>=? AND a.created_at<?
-            GROUP BY categories.category
-            ORDER BY categories.category
+            WHERE q.category IS NOT NULL AND TRIM(q.category)<>''
+            GROUP BY q.category
+            ORDER BY q.category
             """,(rs,row)->new CategoryPerformance(rs.getString("category"),rs.getLong("correct_answers"),rs.getLong("incorrect_answers")),period.start(),period.end());
+        java.util.TreeMap<String,CategoryPerformance> categories=new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        measured.forEach(item->categories.put(item.category(),item));
+        jdbc.query("SELECT name FROM quiz_categories ORDER BY name",(rs,row)->rs.getString("name"))
+            .forEach(name->categories.putIfAbsent(name,new CategoryPerformance(name,0,0)));
+        return List.copyOf(categories.values());
     }
 }
 

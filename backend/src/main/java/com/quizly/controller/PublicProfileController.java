@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,7 +17,7 @@ import java.util.ArrayList;
 @RestController
 @RequestMapping("/api/public/users")
 public class PublicProfileController {
-    public record PublicPlayer(String id, String name, String avatarDataUrl, String publicCoverDataUrl, String bio, String instagramUrl, String youtubeUrl, String twitchUrl, String createdAt, int bestCombo, int quizCount, ExperienceService.ProfileProgress progress, PublicStats stats, List<PublicReward> earnedRewards, List<PublicAchievement> achievements, List<MasteredSubject> subjects, List<LearningEvolution> learningEvolution, List<CompetitiveSession> competitiveHistory, List<QuizRepository.QuizCard> quizzes) {}
+    public record PublicPlayer(String id, String name, String avatarDataUrl, String publicCoverDataUrl, String bio, String instagramUrl, String youtubeUrl, String twitchUrl, String createdAt, int bestCombo, int quizCount, ExperienceService.ProfileProgress progress, PublicStats stats, List<PublicReward> earnedRewards, List<PublicAchievement> achievements, List<MasteredSubject> subjects, List<LearningEvolution> learningEvolution, List<CompetitiveSession> competitiveHistory, List<PublicGroupMatchResult> groupMatchHistory, List<QuizRepository.QuizCard> quizzes) {}
     public record PublicStats(int completedQuizzes,int questionsAnswered,int correctAnswers,int accuracyPercent,int reelSessions,int reelCorrect,int reelExperience) {}
     public record PublicReward(String id, String name, String type, int level, String cssClass, boolean equipped) {}
     public record PublicAchievement(String id,String title,String description,int currentValue,int goalValue,boolean unlocked) {}
@@ -24,7 +25,9 @@ public class PublicProfileController {
     public record LearningEvolution(String date,int answers,int correctAnswers,int accuracyPercent,int cumulativeAccuracyPercent) {}
     private record DailyLearning(String date,long answers,long correct) {}
     public record CompetitiveSession(String id,String mode,String status,String startedAt,String finishedAt,int totalQuestions,int correctCount,int incorrectCount,int bestCombo,int totalExperience) {}
+    public record PublicGroupMatchResult(String id,int matchNumber,String roomName,String competitionType,String finishedAt,int score,int correctAnswers,int incorrectAnswers,long responseTimeMs) {}
     private record PlayerRow(String id, String name, String avatarDataUrl, String publicCoverDataUrl, String bio, String instagramUrl, String youtubeUrl, String twitchUrl, String createdAt) {}
+    public record PlayerSearchResult(String id,String name,String avatarDataUrl) {}
 
     private final JdbcTemplate jdbc;
     private final QuizRepository quizzes;
@@ -32,6 +35,15 @@ public class PublicProfileController {
 
     public PublicProfileController(JdbcTemplate jdbc, QuizRepository quizzes, ExperienceService experience) {
         this.jdbc=jdbc; this.quizzes=quizzes; this.experience=experience;
+    }
+
+    @GetMapping("/search")
+    public List<PlayerSearchResult> searchProfiles(@RequestParam(defaultValue="") String q) {
+        String term=q==null?"":q.trim();
+        if(term.length()<2) return List.of();
+        String pattern="%"+term+"%";
+        return jdbc.query("SELECT id,name,avatar_data_url FROM users WHERE name LIKE ? ORDER BY name LIMIT 20",
+            (rs,n)->new PlayerSearchResult(rs.getString("id"),rs.getString("name"),rs.getString("avatar_data_url")),pattern);
     }
 
     @GetMapping("/{userId}")
@@ -49,8 +61,10 @@ public class PublicProfileController {
         List<LearningEvolution> learningEvolution=learningEvolution(userId);
         List<CompetitiveSession> competitiveHistory=jdbc.query("SELECT id,mode,status,started_at,finished_at,total_questions,correct_count,incorrect_count,best_combo,total_experience FROM reel_sessions WHERE user_id=? AND status='FINISHED' ORDER BY started_at DESC,id DESC LIMIT 10",
             (rs,n)->new CompetitiveSession(rs.getString("id"),rs.getString("mode"),rs.getString("status"),rs.getString("started_at"),rs.getString("finished_at"),rs.getInt("total_questions"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getInt("best_combo"),rs.getInt("total_experience")),userId);
+        List<PublicGroupMatchResult> groupMatchHistory=jdbc.query("SELECT r.match_id,r.match_number,COALESCE(g.name,'Sala de grupo') room_name,COALESCE(g.competition_type,'COOP') competition_type,r.finished_at,r.score,r.correct_count,r.incorrect_count,r.response_time_ms FROM group_room_match_results r LEFT JOIN group_rooms g ON g.id=r.room_id WHERE r.user_id=? ORDER BY r.finished_at DESC,r.match_number DESC LIMIT 30",
+            (rs,n)->new PublicGroupMatchResult(rs.getString("match_id"),rs.getInt("match_number"),rs.getString("room_name"),rs.getString("competition_type"),rs.getString("finished_at"),rs.getInt("score"),rs.getInt("correct_count"),rs.getInt("incorrect_count"),rs.getLong("response_time_ms")),userId);
         List<QuizRepository.QuizCard> playerQuizzes=quizzes.listMine(userId);
-        return new PublicPlayer(player.id(),player.name(),player.avatarDataUrl(),player.publicCoverDataUrl(),player.bio(),player.instagramUrl(),player.youtubeUrl(),player.twitchUrl(),player.createdAt(),bestCombo==null?0:bestCombo,playerQuizzes.size(),progress,stats,earned,achievements,subjects,learningEvolution,competitiveHistory,playerQuizzes);
+        return new PublicPlayer(player.id(),player.name(),player.avatarDataUrl(),player.publicCoverDataUrl(),player.bio(),player.instagramUrl(),player.youtubeUrl(),player.twitchUrl(),player.createdAt(),bestCombo==null?0:bestCombo,playerQuizzes.size(),progress,stats,earned,achievements,subjects,learningEvolution,competitiveHistory,groupMatchHistory,playerQuizzes);
     }
 
     private PublicStats publicStats(String userId) {

@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -32,6 +33,7 @@ public class DatabaseInitializer implements ApplicationRunner {
             legacyImporter.importIfNeeded();
             seedAdmin();
             seedQuizzesOnce();
+            seedInstitutionQuizzes();
             seedQuizCategories();
             return;
         }
@@ -193,6 +195,33 @@ public class DatabaseInitializer implements ApplicationRunner {
             ensureColumn("group_room_messages","team_no","team_no INTEGER CHECK(team_no IN (1,2))");
             jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_room_messages_channel ON group_room_messages(room_id,team_no,created_at,id)");
             jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(24,?)","Chats gerais e privados por equipe nas salas de aprendizagem");
+            schemaVersion=24;
+        }
+        if(schemaVersion<25) {
+            migrateSqliteCompetitionTypes();
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(25,?)","Formato Todos x Todos em salas de aprendizagem");
+        }
+        if(schemaVersion<26) {
+            ensureColumn("group_room_players","last_active_at","last_active_at TEXT");
+            ensureColumn("group_room_players","response_time_ms","response_time_ms INTEGER NOT NULL DEFAULT 0");
+            ensureColumn("group_room_questions","turn_started_at","turn_started_at TEXT");
+            jdbc.update("UPDATE group_room_players SET last_active_at=? WHERE last_active_at IS NULL",java.time.Instant.now().toString());
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_kick_votes (room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, voter_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, target_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(room_id,voter_user_id,target_user_id))");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_kick_votes_target ON group_room_kick_votes(room_id,target_user_id)");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_match_results (id TEXT PRIMARY KEY, match_id TEXT NOT NULL, room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, match_number INTEGER NOT NULL, user_id TEXT REFERENCES users(id) ON DELETE SET NULL, player_name TEXT NOT NULL, team_no INTEGER NOT NULL DEFAULT 1, score INTEGER NOT NULL DEFAULT 0, correct_count INTEGER NOT NULL DEFAULT 0, incorrect_count INTEGER NOT NULL DEFAULT 0, response_time_ms INTEGER NOT NULL DEFAULT 0, finished_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(match_id,user_id), UNIQUE(room_id,match_number,user_id))");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_group_match_results_room ON group_room_match_results(room_id,match_number,finished_at)");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(26,?)","Inatividade, votação para expulsar e histórico individual das partidas em grupo");
+        }
+        if(schemaVersion<27) {
+            repairSqliteQuizText("quizzes","id",List.of("title","description","category","tag"));
+            repairSqliteQuizText("questions","id",List.of("text","explanation"));
+            repairSqliteQuizText("options","id",List.of("text"));
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(27,?)","Correção de texto de quizzes salvo com codificação UTF-8 incorreta");
+        }
+        if(schemaVersion<28) {
+            ensureColumn("group_room_events","event_type","event_type TEXT NOT NULL DEFAULT 'NOTICE'");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_player_skills (room_id TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, skill_code TEXT NOT NULL, question_number INTEGER NOT NULL DEFAULT 0, consumed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(room_id,user_id,skill_code))");
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(28,?)","Dez habilidades de sala com efeitos, uso único e avisos sonoros sincronizados");
         }
         seedAdmin();
         seedQuizzesOnce();
@@ -210,16 +239,97 @@ public class DatabaseInitializer implements ApplicationRunner {
     private void initializeMySqlSchema() {
         if (jdbc.getDataSource()==null) throw new IllegalStateException("DataSource do MySQL não está configurado.");
         new ResourceDatabasePopulator(new ClassPathResource("schema-mysql.sql")).execute(jdbc.getDataSource());
+        String reelCategoryCollation=jdbc.queryForObject("SELECT COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='reel_session_categories' AND COLUMN_NAME='category'",String.class);
+        if(!"utf8mb4_unicode_ci".equalsIgnoreCase(reelCategoryCollation)) jdbc.execute("ALTER TABLE reel_session_categories MODIFY category VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+        ensureMySqlColumn("group_room_events","event_type","event_type VARCHAR(20) NOT NULL DEFAULT 'NOTICE'");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS group_room_player_skills (room_id VARCHAR(191) NOT NULL,user_id VARCHAR(191) NOT NULL,skill_code VARCHAR(40) NOT NULL,question_number INT NOT NULL DEFAULT 0,consumed TINYINT NOT NULL DEFAULT 0,PRIMARY KEY(room_id,user_id,skill_code),CONSTRAINT fk_group_player_skills_room FOREIGN KEY(room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,CONSTRAINT fk_group_player_skills_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB");
         Integer activeColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_players' AND COLUMN_NAME='guardian_active'",Integer.class);
         if(activeColumn==null||activeColumn==0) jdbc.execute("ALTER TABLE group_room_players ADD COLUMN guardian_active TINYINT NOT NULL DEFAULT 0 AFTER guardian_used");
         Integer minimumPlayersColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_rooms' AND COLUMN_NAME='minimum_players'",Integer.class);
         if(minimumPlayersColumn==null||minimumPlayersColumn==0) jdbc.execute("ALTER TABLE group_rooms ADD COLUMN minimum_players INT NOT NULL DEFAULT 2 AFTER competition_type");
         Integer messageTeamColumn=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_messages' AND COLUMN_NAME='team_no'",Integer.class);
         if(messageTeamColumn==null||messageTeamColumn==0) jdbc.execute("ALTER TABLE group_room_messages ADD COLUMN team_no TINYINT NULL DEFAULT NULL AFTER content");
+        ensureMySqlColumn("group_room_players","last_active_at","last_active_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)");
+        ensureMySqlColumn("group_room_players","response_time_ms","response_time_ms BIGINT NOT NULL DEFAULT 0");
+        ensureMySqlColumn("group_room_questions","turn_started_at","turn_started_at DATETIME(3) NULL");
+        Integer encodingMigration=jdbc.queryForObject("SELECT COUNT(*) FROM schema_migrations WHERE version=27",Integer.class);
+        if(encodingMigration==null||encodingMigration==0) {
+            jdbc.execute("ALTER TABLE quizzes MODIFY title VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, MODIFY description TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, MODIFY category VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, MODIFY tag VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+            jdbc.execute("ALTER TABLE questions MODIFY text TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, MODIFY explanation TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+            jdbc.execute("ALTER TABLE options MODIFY text TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+            repairMySqlQuizText("quizzes",List.of("title","description","category","tag"));
+            repairMySqlQuizText("questions",List.of("text","explanation"));
+            repairMySqlQuizText("options",List.of("text"));
+            jdbc.update("INSERT INTO schema_migrations(version,description) VALUES(27,?)","Correção de texto de quizzes salvo com codificação UTF-8 incorreta");
+        }
         Integer channelIndex=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_room_messages' AND INDEX_NAME='idx_group_room_messages_channel'",Integer.class);
         if(channelIndex==null||channelIndex==0) jdbc.execute("CREATE INDEX idx_group_room_messages_channel ON group_room_messages(room_id,team_no,created_at,id)");
+        jdbc.execute("ALTER TABLE group_rooms MODIFY competition_type VARCHAR(16) NOT NULL DEFAULT 'COOP'");
+        List<String> competitionChecks=jdbc.queryForList("SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='group_rooms' AND CONSTRAINT_TYPE='CHECK'",String.class);
+        for(String constraint:competitionChecks) {
+            String definition=jdbc.queryForObject("SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME=?",String.class,constraint);
+            if(definition!=null&&definition.contains("competition_type")) jdbc.execute("ALTER TABLE group_rooms DROP CHECK `"+constraint.replace("`","``")+"`");
+        }
+        jdbc.execute("ALTER TABLE group_rooms ADD CONSTRAINT chk_group_rooms_competition_type CHECK (competition_type IN ('COOP','DUEL','TEAMS','FREE_FOR_ALL'))");
         jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(23,?)","Quantidade mínima de participantes configurável em salas de aprendizagem");
         jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(24,?)","Chats gerais e privados por equipe nas salas de aprendizagem");
+        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(25,?)","Formato Todos x Todos em salas de aprendizagem");
+        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(26,?)","Inatividade, votação para expulsar e histórico individual das partidas em grupo");
+        jdbc.update("INSERT IGNORE INTO schema_migrations(version,description) VALUES(28,?)","Dez habilidades de sala com efeitos, uso único e avisos sonoros sincronizados");
+    }
+
+    private void ensureMySqlColumn(String table,String column,String definition) {
+        Integer count=jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?",Integer.class,table,column);
+        if(count==null||count==0) jdbc.execute("ALTER TABLE `"+table+"` ADD COLUMN "+definition);
+    }
+
+    private void repairMySqlQuizText(String table,List<String> columns) {
+        for(String column:columns) {
+            List<Map<String,Object>> rows=jdbc.query("SELECT `id`,`"+column+"` FROM `"+table+"` WHERE `"+column+"` LIKE ? OR `"+column+"` LIKE ?",
+                (rs,n)->Map.of("id",rs.getString("id"),"value",rs.getString(column)),"%Ã%","%Â%");
+            for(Map<String,Object> row:rows) {
+                Object raw=row.get("value");if(!(raw instanceof String value)||value.isEmpty())continue;
+                if(value.chars().anyMatch(character->character>255))continue;
+                String repaired=new String(value.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1),java.nio.charset.StandardCharsets.UTF_8);
+                if(repaired.indexOf('\uFFFD')<0&&countMojibakeMarkers(repaired)<countMojibakeMarkers(value)) jdbc.update("UPDATE `"+table+"` SET `"+column+"`=? WHERE `id`=?",repaired,row.get("id"));
+            }
+        }
+    }
+
+    private void repairSqliteQuizText(String table,String idColumn,List<String> columns) {
+        for(String column:columns) {
+            List<Map<String,Object>> rows=jdbc.queryForList("SELECT `"+idColumn+"`,`"+column+"` FROM `"+table+"` WHERE `"+column+"` LIKE '%Ã%' OR `"+column+"` LIKE '%Â%'");
+            for(Map<String,Object> row:rows) {
+                String value=String.valueOf(row.get(column));
+                String repaired=new String(value.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1),java.nio.charset.StandardCharsets.UTF_8);
+                if(repaired.indexOf('\uFFFD')<0&&repaired.length()>0&&countMojibakeMarkers(repaired)<countMojibakeMarkers(value)) jdbc.update("UPDATE `"+table+"` SET `"+column+"`=? WHERE `"+idColumn+"`=?",repaired,row.get(idColumn));
+            }
+        }
+    }
+
+    private int countMojibakeMarkers(String value) { return (int)value.chars().filter(character->character=='Ã'||character=='Â').count(); }
+
+    private void seedInstitutionQuizzes() {
+        new ResourceDatabasePopulator(new ClassPathResource("seed-institution-quizzes.sql"))
+            .execute(jdbc.getDataSource());
+    }
+
+    private void migrateSqliteCompetitionTypes() {
+        try(java.sql.Connection connection=jdbc.getDataSource().getConnection()) {
+            try(java.sql.Statement statement=connection.createStatement()) { statement.execute("PRAGMA foreign_keys=OFF"); }
+            connection.setAutoCommit(false);
+            try(java.sql.Statement statement=connection.createStatement()) {
+                statement.execute("CREATE TABLE group_rooms_v25 (id TEXT PRIMARY KEY, access_code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, host_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, mode TEXT NOT NULL CHECK(mode IN ('QUIZ','TRAIL','REEL','TRYHARD')), quiz_ids TEXT NOT NULL DEFAULT '[]', categories TEXT NOT NULL DEFAULT '[]', question_limit INTEGER NOT NULL DEFAULT 10, status TEXT NOT NULL DEFAULT 'LOBBY' CHECK(status IN ('LOBBY','PLAYING','FINISHED')), question_number INTEGER NOT NULL DEFAULT 0, total_questions INTEGER NOT NULL DEFAULT 0, current_turn_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, minimum_players INTEGER NOT NULL DEFAULT 2, competition_type TEXT NOT NULL DEFAULT 'COOP' CHECK(competition_type IN ('COOP','DUEL','TEAMS','FREE_FOR_ALL'))) ");
+                statement.execute("INSERT INTO group_rooms_v25(id,access_code,name,host_user_id,mode,quiz_ids,categories,question_limit,status,question_number,total_questions,current_turn_order,created_at,minimum_players,competition_type) SELECT id,access_code,name,host_user_id,mode,quiz_ids,categories,question_limit,status,question_number,total_questions,current_turn_order,created_at,minimum_players,competition_type FROM group_rooms");
+                statement.execute("DROP TABLE group_rooms");
+                statement.execute("ALTER TABLE group_rooms_v25 RENAME TO group_rooms");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_group_rooms_code_status ON group_rooms(access_code,status)");
+            }
+            connection.commit();
+            try(java.sql.Statement statement=connection.createStatement()) { statement.execute("PRAGMA foreign_keys=ON"); }
+        } catch(java.sql.SQLException exception) {
+            throw new IllegalStateException("Não foi possível migrar os formatos das salas.",exception);
+        }
     }
 
     private void seedQuizCategories() {

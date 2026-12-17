@@ -70,7 +70,7 @@ O build executa `tsc -b` e `vite build`, produzindo os arquivos estáticos em `d
 - Painel de turmas com convite por código, atribuição de quizzes, análise de desempenho por aluno e matéria, evolução coletiva e sinais observáveis de engajamento.
 - Pré-visualização de trilhas para impressão presencial e gabarito opcional.
 - Fórum com postagens vinculadas a perfis, comentários e respostas encadeadas, denúncia de conteúdo.
-- Salas cooperativas, duelos jogador contra jogador e equipes; quiz, trilha, Reel e TryHard em turnos, placar e feedback compartilhados, chat, troca de lugar e habilidade Anjo da Guarda.
+- Salas cooperativas, duelos jogador contra jogador, equipes e modo Todos x Todos com pontuação individual; quiz, trilha, Reel e TryHard em turnos, placar e feedback compartilhados, chat, troca de lugar e habilidade Anjo da Guarda.
 
 ### Administração
 

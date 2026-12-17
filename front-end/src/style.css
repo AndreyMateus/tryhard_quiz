@@ -428,6 +428,8 @@
     cursor: pointer;
     transition: background 0.15s ease;
   }
+  .profile-documentation-link { color:var(--ink); text-decoration:none; }
+  .profile-documentation-link:focus-visible { outline:3px solid var(--blue-focus); outline-offset:2px; }
   .profile-menu-item:hover {
     background: rgba(0, 0, 0, 0.04);
   }
@@ -3323,6 +3325,8 @@ body { background:var(--canvas); color:var(--ink); }
 .admin-player-search input { width:min(250px,55vw); min-height:36px; padding:6px 9px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); }
 .admin-search-count { margin:-3px 0 10px; color:var(--muted); font-size:12px; }
 .admin-player-row-actions { display:flex; flex-wrap:wrap; gap:5px; }
+.admin-player-row-actions .admin-player-remove { display:inline-flex; align-items:center; gap:5px; color:#dc2626; border-color:color-mix(in srgb,#dc2626 38%,var(--line)); }
+.admin-player-row-actions .admin-player-remove:hover { background:color-mix(in srgb,#dc2626 10%,var(--paper)); }
 @media(max-width:700px) { .admin-player-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:460px) { .admin-player-fields { grid-template-columns:1fr; } .admin-player-wide,.admin-player-cover { grid-column:auto; } }
 .knowledge-page { width:min(1100px,calc(100% - 36px)); min-height:calc(100vh - 76px); margin:0 auto; padding:23px 0 64px; }
@@ -4465,7 +4469,8 @@ body { background:var(--canvas); color:var(--ink); }
 .admin-info-tip-wrap { position:relative; display:inline-flex; align-items:center; vertical-align:middle; margin-left:5px; }
 .admin-info-tip { width:22px; height:22px; padding:0; display:inline-grid; place-items:center; border:0; border-radius:50%; background:transparent; color:var(--muted); cursor:help; transition:color .16s ease,background-color .16s ease; }
 .admin-info-tip:hover,.admin-info-tip:focus-visible { color:var(--color-primary,#e32636); background:color-mix(in srgb,var(--color-primary,#e32636) 10%,transparent); outline:2px solid color-mix(in srgb,var(--color-primary,#e32636) 55%,transparent); outline-offset:1px; }
-.admin-info-tooltip { position:fixed; z-index:2147483647; width:max-content; max-width:min(280px,calc(100vw - 36px)); padding:9px 11px; border:1px solid #3d3d45; border-radius:8px; background:#18181d; color:#fff; box-shadow:0 8px 24px rgb(0 0 0 / .4); font-size:12px; font-weight:500; line-height:1.45; text-align:left; white-space:normal; pointer-events:auto; }
+.admin-info-tooltip { position:fixed; z-index:2147483647; width:min(340px,calc(100vw - 24px)); max-height:min(60dvh,440px); overflow:auto; padding:11px 13px; border:1px solid #3d3d45; border-radius:8px; background:#18181d; color:#fff; box-shadow:0 8px 24px rgb(0 0 0 / .4); font-size:13px; font-weight:500; line-height:1.5; text-align:left; white-space:normal; pointer-events:auto; }
+.admin-info-tooltip strong { display:inline-block; margin-bottom:4px; color:#fff; font-size:13px; font-weight:800; }
 .admin-overview article > div small .admin-info-tip-wrap,.info-stat-label .admin-info-tip-wrap,.monitor-metric small .admin-info-tip-wrap { margin-left:3px; }
 @media(prefers-reduced-motion:reduce) { .admin-info-tip,.admin-info-tooltip { transition:none; } }
 
@@ -4854,8 +4859,10 @@ body { background:var(--canvas); color:var(--ink); }
 .group-chat-notice { width:100%; padding:9px 10px; display:grid; grid-template-columns:17px minmax(0,1fr) auto; align-items:center; gap:8px; border:1px solid color-mix(in srgb,#8b5cf6 25%,var(--line)); border-radius:9px; background:color-mix(in srgb,#8b5cf6 5%,var(--color-base-100,var(--paper))); color:#7c3aed; }
 .group-chat-notice > span { min-width:0; color:var(--color-base-content,var(--ink)); font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
 .group-chat-notice > time { color:var(--muted); font-size:9px; white-space:nowrap; }
-.group-event-toasts { position:fixed; right:18px; bottom:18px; z-index:1200; width:min(370px,calc(100vw - 32px)); display:grid; gap:8px; pointer-events:none; }
+.group-event-toasts { position:fixed; right:18px; bottom:18px; z-index:1700; width:min(370px,calc(100vw - 32px)); display:grid; gap:8px; pointer-events:none; }
 .group-event-toast { padding:11px 12px; display:grid; grid-template-columns:18px minmax(0,1fr) 25px; align-items:center; gap:9px; border:1px solid color-mix(in srgb,#8b5cf6 45%,var(--line)); border-radius:11px; background:var(--color-base-100,var(--paper)); box-shadow:0 12px 36px rgba(0,0,0,.24); color:#8b5cf6; animation:group-toast-in .22s ease-out both; pointer-events:auto; }
+.group-event-toast.is-host-waiting { border-color:#f59e0b; background:#17130b; color:#fbbf24; box-shadow:0 12px 36px rgba(0,0,0,.45),0 0 0 2px rgba(245,158,11,.2); }
+.group-event-toast.is-host-waiting > span { color:#fff7ed; font-size:13px; font-weight:750; }
 .group-event-toast > span { color:var(--color-base-content,var(--ink)); font-size:12px; line-height:1.4; }
 .group-event-toast button { width:25px; height:25px; display:grid; place-items:center; border:0; border-radius:7px; background:transparent; color:var(--muted); cursor:pointer; }
 .group-event-toast button:hover { background:var(--color-base-200,var(--paper)); color:var(--color-base-content,var(--ink)); }
@@ -4972,7 +4979,7 @@ body { background:var(--canvas); color:var(--ink); }
 .group-leave-confirm-action { border-color:#be123c; background:#dc2626; color:#fff; }
 .group-leave-confirm-action:hover:not(:disabled) { background:#b91c1c; }
 .group-leave-confirm-action:disabled { opacity:.55; cursor:not-allowed; }
-.group-match-type-picker { min-width:0; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border:0; }
+.group-match-type-picker { min-width:0; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border:0; }
 .group-match-type-picker legend { margin-bottom:8px; color:var(--color-base-content,var(--ink)); font-size:12px; font-weight:800; }
 .group-match-type-option { min-width:0; min-height:86px; padding:10px; display:grid; grid-template-columns:30px minmax(0,1fr); align-content:center; align-items:center; gap:2px 8px; border:1px solid var(--line); border-radius:10px; background:var(--color-base-100,var(--paper)); color:var(--color-base-content,var(--ink)); text-align:left; cursor:pointer; transition:transform .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease; }
 .group-match-type-option:hover { transform:translateY(-1px); border-color:color-mix(in srgb,var(--color-primary,#e32636) 45%,var(--line)); }
@@ -5135,3 +5142,526 @@ body { background:var(--canvas); color:var(--ink); }
 @media(max-width:560px) {
   .group-learning-heading-actions { margin-left:0; width:100%; justify-content:space-between; }
 }
+
+
+/* Mobile readability: keep compact labels and supporting text readable on every screen. */
+@media (max-width:700px) {
+  #root .app-shell :is(
+    .action-badge,
+    .admin-category-create,
+    .admin-category-empty,
+    .admin-category-footnote,
+    .admin-category-message,
+    .admin-category-name,
+    .admin-category-status,
+    .admin-data-section,
+    .admin-monitoring-heading,
+    .admin-monitoring-note,
+    .admin-monitoring-status,
+    .admin-notification-form,
+    .admin-notification-history-item,
+    .admin-overview,
+    .admin-pending-count,
+    .admin-pending-empty,
+    .admin-pending-meta,
+    .admin-pending-preview,
+    .admin-pending-quiz,
+    .admin-pending-quizzes-heading,
+    .admin-pending-status,
+    .admin-quiz-approval-setting,
+    .admin-section-heading,
+    .admin-sidebar,
+    .admin-sidebar-footer,
+    .admin-workspace-kpis,
+    .app-shell,
+    .boss-status,
+    .diagnostic-assessment-footer,
+    .diagnostic-empty,
+    .diagnostic-heading,
+    .diagnostic-level-card,
+    .diagnostic-no-grade,
+    .diagnostic-option,
+    .diagnostic-progress-head,
+    .diagnostic-recommendation-list,
+    .diagnostic-recommendation-number,
+    .diagnostic-recommendations,
+    .diagnostic-report-actions,
+    .diagnostic-report-banner,
+    .diagnostic-section-empty,
+    .diagnostic-section-head,
+    .diagnostic-skip,
+    .diagnostic-subject-card,
+    .diagnostic-topic,
+    .diagnostic-topic-section,
+    .diagnostic-tree-button,
+    .engagement-avatar,
+    .engagement-disclaimer,
+    .engagement-indicators,
+    .engagement-method,
+    .engagement-no-signal,
+    .engagement-risk,
+    .engagement-signals,
+    .engagement-summary,
+    .eyebrow,
+    .forum-author,
+    .forum-comment,
+    .forum-comment-author,
+    .forum-comment-composer,
+    .forum-comments-empty,
+    .forum-composer,
+    .forum-empty,
+    .forum-heading,
+    .forum-message,
+    .forum-post-card,
+    .forum-profile-button,
+    .forum-reply-button,
+    .forum-replying,
+    .forum-report-button,
+    .group-active-question,
+    .group-activity-feed,
+    .group-activity-option,
+    .group-admin-observe,
+    .group-admin-player-actions,
+    .group-admin-readonly,
+    .group-answer-options,
+    .group-breadcrumbs,
+    .group-category-list,
+    .group-center-scoreline,
+    .group-center-stage,
+    .group-center-status,
+    .group-change-team,
+    .group-chat-compose,
+    .group-chat-empty,
+    .group-chat-live,
+    .group-chat-messages,
+    .group-chat-notice,
+    .group-chat-panel,
+    .group-chat-tabs,
+    .group-code-button,
+    .group-create-card,
+    .group-feedback,
+    .group-finished,
+    .group-finished-leave,
+    .group-finished-metrics,
+    .group-finished-panel,
+    .group-finished-rank,
+    .group-finished-ranking,
+    .group-finished-waiting,
+    .group-how,
+    .group-incoming-swap-request,
+    .group-join-card,
+    .group-learning-heading,
+    .group-learning-page,
+    .group-leave-cancel,
+    .group-leave-confirm-action,
+    .group-leave-room-button,
+    .group-live,
+    .group-lobby-browser-header,
+    .group-lobby-filter-tabs,
+    .group-lobby-room-capacity,
+    .group-lobby-room-meta,
+    .group-lobby-room-mode,
+    .group-lobby-room-status,
+    .group-match-progress,
+    .group-match-type-option,
+    .group-minimum-control,
+    .group-minimum-help,
+    .group-minimum-options,
+    .group-notices-tab,
+    .group-player-context-menu,
+    .group-player-rail,
+    .group-player-rail-heading,
+    .group-player-score,
+    .group-player-stats,
+    .group-player-top,
+    .group-quiz-count,
+    .group-quiz-empty,
+    .group-quiz-search,
+    .group-room-header,
+    .group-score-round,
+    .group-score-team,
+    .group-score-versus,
+    .group-scoreboard,
+    .group-seat-controls,
+    .group-seat-swap,
+    .group-select-list,
+    .group-side-chat,
+    .group-side-column,
+    .group-skill-action,
+    .group-skill-card,
+    .group-skills-heading,
+    .group-switch-request,
+    .group-team-empty,
+    .group-team-join-prompt,
+    .group-team-scores,
+    .group-team-side,
+    .group-turn-banner,
+    .group-versus,
+    .group-wait-host-button,
+    .group-waiting,
+    .group-waiting-config,
+    .has-room,
+    .hero-method-label,
+    .knowledge-subject-main,
+    .knowledge-topic-list,
+    .leaderboard-champion-tag,
+    .leaderboard-season-admin,
+    .leaderboard-season-message,
+    .leaderboard-season-toolbar,
+    .leaderboard-table-title,
+    .learning-card-kicker,
+    .monitor-metric,
+    .monitor-sampled,
+    .nav-badge,
+    .notification-admin-link,
+    .notification-count-badge,
+    .notification-item,
+    .notification-read-action,
+    .primary-btn,
+    .print-answer-key,
+    .print-cover,
+    .print-quiz-page,
+    .profile-badge-admin,
+    .profile-badge-admin-sm,
+    .profile-count-pill,
+    .profile-font-scale-controls,
+    .profile-item-subtitle,
+    .profile-menu-category-copy,
+    .profile-palette-current,
+    .progression-content-heading,
+    .progression-content-list,
+    .progression-mastery,
+    .progression-method,
+    .progression-play,
+    .progression-stage-list,
+    .progression-stage-title,
+    .progression-subject-header,
+    .public-achievement-copy,
+    .public-competitive-main,
+    .public-competitive-summary,
+    .public-competitive-xp,
+    .public-portfolio-chart,
+    .public-portfolio-chart-legend,
+    .public-portfolio-evolution,
+    .public-portfolio-track-list,
+    .public-portfolio-tracks,
+    .public-profile-level-icon,
+    .public-profile-name-block,
+    .public-profile-note,
+    .public-profile-section-heading,
+    .public-profile-xp-icon,
+    .public-quiz-card,
+    .public-reward,
+    .public-subject,
+    .quiz-tag,
+    .quiz-trail-add,
+    .quiz-trail-available-item,
+    .quiz-trail-empty,
+    .quiz-trail-footer,
+    .quiz-trail-game-progress,
+    .quiz-trail-heading,
+    .quiz-trail-picker,
+    .quiz-trail-result-progress,
+    .quiz-trail-selected,
+    .quiz-trail-sequence,
+    .quiz-trail-step,
+    .quizz100-accesses,
+    .quizz100-card-body,
+    .quizz100-meta,
+    .quizz100-rank,
+    .reel-card__footer,
+    .reel-combo,
+    .reel-mode-picker,
+    .reel-session-bar,
+    .report-post-content,
+    .role-pill,
+    .step-number,
+    .studio-quiz-status,
+    .study-step-mark,
+    .table-count,
+    .table-scroll,
+    .teacher-action-card,
+    .teacher-assigned-list,
+    .teacher-assignment-bar,
+    .teacher-chart-card,
+    .teacher-chart-empty,
+    .teacher-class-copy,
+    .teacher-class-title,
+    .teacher-code-button,
+    .teacher-engagement-card,
+    .teacher-error-pill,
+    .teacher-heading,
+    .teacher-heading-stat,
+    .teacher-kpis,
+    .teacher-print-actions,
+    .teacher-print-builder,
+    .teacher-print-choices,
+    .teacher-print-order,
+    .teacher-print-preview,
+    .teacher-print-selected,
+    .teacher-question-row,
+    .teacher-section-heading,
+    .teacher-student-name,
+    .teacher-student-table-wrap
+  ) { font-size:max(13px,.75em); }
+  #root .app-shell :is(small,time,.eyebrow) { font-size:max(13px,.8em); }
+  #root .app-shell :is(input,select,textarea) { font-size:16px; }
+  #root .app-shell .profile-dropdown-card { width:min(370px,calc(100vw - 20px)); max-height:min(78dvh,720px); }
+  #root .app-shell .profile-menu-item { min-height:52px; }
+  #root .app-shell .profile-item-subtitle { font-size:max(13px,.8em); line-height:1.35; }
+  #root .app-shell .admin-sidebar nav button { min-height:48px; font-size:12px; }
+  #root .app-shell :is(.group-match-type-option strong,.group-activity-option strong) { font-size:14px; }
+  #root .app-shell :is(.group-match-type-option small,.group-activity-option small,.group-select-list small) { font-size:13px; line-height:1.4; }
+  #root .app-shell :is(.group-player-stats,.group-chat-messages li time,.group-live,.group-chat-live) { font-size:12px; }
+  #root .app-shell :is(.group-match-type-picker,.group-activity-picker) { gap:9px; }
+  #root .app-shell .group-match-type-option { min-height:68px; }
+  #root .app-shell .group-activity-option { min-height:74px; }
+}
+
+
+/* Keep the home catalog grid within narrow phone widths. This appears after
+   legacy unlayered rules that otherwise override the earlier responsive layer. */
+@media (max-width:700px) {
+  #root .app-shell .home-page > .hero-full-bleed {
+    grid-template-columns:minmax(0,1fr);
+  }
+  #root .app-shell .home-page .quiz-grid {
+    grid-template-columns:minmax(0,1fr);
+    gap:14px;
+  }
+  #root .app-shell .home-page .quiz-card { min-width:0; }
+}
+
+@media (max-width:700px) {
+  #root .app-shell .profile-dropdown-card {
+    right:0;
+    width:min(370px,calc(100vw - 20px));
+    max-width:calc(100vw - 20px);
+    max-height:min(78dvh,680px,calc(100dvh - 78px));
+    display:flex;
+    flex-direction:column;
+    padding:7px;
+    overflow:hidden;
+    overscroll-behavior:contain;
+  }
+  #root .app-shell :is(.profile-dropdown-header,.profile-menu-category,.profile-menu-category-trigger,.profile-menu-category-content,.profile-menu-item,.profile-menu-item-row) {
+    min-width:0;
+    box-sizing:border-box;
+  }
+  #root .app-shell .profile-dropdown-header { gap:9px; padding:10px; }
+  #root .app-shell .profile-dropdown-header,
+  #root .app-shell .profile-dropdown-divider,
+  #root .app-shell .profile-dropdown-footer { flex:0 0 auto; }
+  #root .app-shell .profile-menu-categories {
+    min-height:0;
+    flex:1 1 auto;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  #root .app-shell .profile-menu-category { flex:0 0 auto; }
+  #root .app-shell .profile-header-avatar { flex:0 0 42px; width:42px; height:42px; }
+  #root .app-shell .profile-menu-category-trigger { min-height:56px; gap:8px; padding:8px; }
+  #root .app-shell .profile-menu-category-copy { min-width:0; }
+  #root .app-shell .profile-menu-category-copy :is(strong,small) { display:block; overflow-wrap:anywhere; }
+  #root .app-shell .profile-menu-category-content { padding-inline:3px; }
+  #root .app-shell .profile-menu-item { gap:9px; padding:8px; }
+  #root .app-shell .profile-menu-item-row { flex-wrap:wrap; gap:4px 6px; }
+  #root .app-shell :is(.profile-item-text,.profile-item-title,.profile-item-subtitle) { min-width:0; overflow-wrap:anywhere; }
+  #root .app-shell .profile-item-icon { flex:0 0 34px; width:34px; height:34px; }
+}
+
+/* Keep the quiz editor and library in a single readable column on tablets and phones. */
+@media (max-width:800px) {
+  #root .app-shell .admin-page .admin-layout {
+    width:100%;
+    min-width:0;
+    grid-template-columns:minmax(0,1fr);
+    align-items:stretch;
+    gap:14px;
+  }
+  #root .app-shell .admin-page :is(.studio-form,.studio-list) {
+    width:100%;
+    min-width:0;
+    padding:clamp(14px,3.5vw,20px);
+  }
+  #root .app-shell .admin-page .studio-list h2 { min-width:0; gap:8px; }
+  #root .app-shell .admin-page .studio-list-search { width:100%; min-width:0; }
+  #root .app-shell .admin-page .studio-list-search input { width:100%; min-width:0; }
+  #root .app-shell .admin-page .studio-list article {
+    min-width:0;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:10px;
+  }
+  #root .app-shell .admin-page .studio-list article > div:first-child { min-width:0; }
+  #root .app-shell .admin-page .studio-list article b { white-space:normal; overflow-wrap:anywhere; }
+  #root .app-shell .admin-page .studio-row-actions { flex:none; }
+  #root .app-shell .admin-page .studio-row-actions button { min-width:44px; min-height:44px; }
+  #root .app-shell .admin-page .quiz-cover-editor { grid-template-columns:minmax(0,1fr); }
+  #root .app-shell .admin-page .quiz-cover-preview { width:min(100%,360px); margin-inline:auto; }
+  #root .app-shell .admin-page .quiz-cover-controls,
+  #root .app-shell .admin-page .studio-fields > label { min-width:0; }
+}
+
+@media (max-width:600px) {
+  #root .app-shell .admin-page .studio-fields { grid-template-columns:minmax(0,1fr); gap:0; }
+  #root .app-shell .admin-page .studio-fields > label:last-child { grid-column:auto; }
+  #root .app-shell .admin-page .question-builder-head { align-items:flex-start; flex-wrap:wrap; }
+  #root .app-shell .admin-page .question-builder-head .small-action { max-width:100%; white-space:normal; }
+  #root .app-shell .admin-page .option-editor { grid-template-columns:minmax(0,1fr) 44px; }
+  #root .app-shell .admin-page .option-editor > label:not(.option-text-label) { grid-column:1; grid-row:2; }
+  #root .app-shell .admin-page .option-editor > button { grid-column:2; grid-row:1; }
+}
+
+/* Room side panels share available height, keeping chat aligned with the event log. */
+.group-side-column > .group-side-chat:not(.group-log-panel),
+.group-side-column > .group-log-panel {
+  flex:1 1 0;
+  min-height:300px;
+  display:flex;
+  flex-direction:column;
+}
+.group-side-column > .group-side-chat:not(.group-log-panel) .group-chat-messages,
+.group-side-column > .group-log-panel .group-chat-messages {
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  margin-bottom:0;
+}
+.group-side-column > .group-side-chat:not(.group-log-panel) > header,
+.group-side-column > .group-side-chat:not(.group-log-panel) .group-chat-compose,
+.group-side-column > .group-log-panel > header { flex:0 0 auto; }
+.group-vote-kick {
+  width:100%;
+  min-height:34px;
+  margin-top:8px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid color-mix(in srgb,#e11d48 42%,var(--line));
+  border-radius:8px;
+  background:color-mix(in srgb,#e11d48 8%,var(--color-base-100,var(--paper)));
+  color:var(--color-base-content,var(--ink));
+  font:inherit;
+  font-size:11px;
+  font-weight:750;
+  cursor:pointer;
+}
+.group-vote-kick:disabled { cursor:default; opacity:.72; }
+.group-finished-scoring-note {
+  margin:0 0 12px;
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.5;
+}
+.group-match-history {
+  margin:12px 0;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--color-base-200,var(--paper));
+}
+.group-match-history > summary { cursor:pointer; font-weight:800; }
+.group-match-history > article { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+.group-match-history h4 { display:flex; justify-content:space-between; gap:8px; margin:0 0 8px; font-size:13px; }
+.group-match-history h4 time { color:var(--muted); font-size:11px; font-weight:500; }
+.group-match-history ol { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.group-match-history li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; padding:8px; border-radius:8px; background:var(--color-base-100,var(--paper)); }
+.group-match-history li.is-me { outline:1px solid color-mix(in srgb,var(--color-primary,#e32636) 50%,transparent); }
+.group-match-history li > span { font-weight:700; }
+.group-match-history li > strong { text-align:right; }
+.group-match-history li > small { grid-column:1 / -1; color:var(--muted); font-size:11px; }
+@media (max-width:900px) {
+  .group-side-column > .group-side-chat:not(.group-log-panel),
+  .group-side-column > .group-log-panel { min-height:260px; }
+}
+
+@media (max-width:700px) {
+  #root .app-shell .notification-popover {
+    position:fixed;
+    top:calc(100% + 8px);
+    right:10px;
+    left:10px;
+    width:auto;
+    max-width:390px;
+    max-height:min(72dvh,calc(100dvh - 88px));
+    margin-inline:auto;
+    display:flex;
+    flex-direction:column;
+    box-sizing:border-box;
+    padding:10px;
+    overflow:hidden;
+  }
+  #root .app-shell .notification-popover-heading { min-width:0; flex:0 0 auto; gap:8px; }
+  #root .app-shell .notification-popover-heading > div { min-width:0; }
+  #root .app-shell .notification-popover-heading > span { flex:0 0 auto; }
+  #root .app-shell .notification-list {
+    min-height:0;
+    flex:1 1 auto;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  #root .app-shell .notification-item { grid-template-columns:30px minmax(0,1fr); gap:8px; padding:9px; }
+  #root .app-shell .notification-item-icon { width:30px; height:30px; }
+  #root .app-shell .notification-admin-link { flex:0 0 auto; min-height:44px; }
+}
+
+/* Keep the answer text, correct-answer toggle, and remove action in separate grid cells. */
+#root .app-shell .admin-page .option-editor > .option-text-label {
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+  gap:6px;
+  white-space:normal;
+}
+#root .app-shell .admin-page .option-text-label input { width:100%; min-width:0; }
+@media (max-width:600px) {
+  #root .app-shell .admin-page .option-editor {
+    grid-template-columns:minmax(0,1fr) 44px;
+    align-items:start;
+    gap:8px;
+  }
+  #root .app-shell .admin-page .option-editor > .option-text-label { grid-column:1 / -1; grid-row:1; }
+  #root .app-shell .admin-page .option-editor > .correct-option { grid-column:1; grid-row:2; align-self:center; white-space:normal; }
+  #root .app-shell .admin-page .option-editor > button { grid-column:2; grid-row:2; justify-self:end; }
+}
+
+/* Busca rápida de outros perfis na comunidade. */
+.public-profile-search { position:relative; z-index:3; width:min(100%,720px); margin:16px 0 22px; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--paper); }
+.public-profile-search > label { display:flex; align-items:center; gap:8px; margin-bottom:9px; color:var(--ink); font-weight:750; }
+.public-profile-search > input { width:100%; min-height:46px; padding:10px 13px; border:1px solid var(--line); border-radius:10px; background:var(--color-base-100,var(--paper)); color:var(--ink); font:inherit; }
+.public-profile-search-results { position:absolute; inset:calc(100% - 9px) 16px auto; overflow:hidden; border:1px solid var(--line); border-radius:0 0 12px 12px; background:var(--paper); box-shadow:0 14px 30px #0003; }
+.public-profile-search-results > span { display:block; padding:13px; color:var(--muted); font-size:14px; }
+.public-profile-search-results > button { width:100%; min-height:52px; padding:8px 12px; display:flex; align-items:center; gap:10px; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--ink); text-align:left; font:inherit; cursor:pointer; }
+.public-profile-search-results > button:last-child { border-bottom:0; }
+.public-profile-search-results > button:hover,.public-profile-search-results > button:focus-visible { background:color-mix(in srgb,var(--color-primary,#e32636) 9%,var(--paper)); }
+.public-profile-search-results > button > span:nth-child(2) { flex:1; }
+.public-profile-search-avatar { width:34px; height:34px; overflow:hidden; display:grid; place-items:center; border-radius:50%; background:var(--color-base-200,var(--paper)); color:var(--muted); }
+.public-profile-search-avatar img { width:100%; height:100%; object-fit:cover; }
+
+/* Dez habilidades ficam acessíveis dentro de um painel com rolagem própria. */
+.group-skills-sidebar { max-height:min(78vh,760px); overflow-y:auto; overscroll-behavior:contain; }
+.group-skill-card select { width:100%; min-height:36px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--color-base-100,var(--paper)); color:var(--ink); font:inherit; font-size:12px; }
+.group-chat-messages.is-notice-log { overflow-y:auto; overscroll-behavior:contain; scroll-behavior:auto; }
+@media(max-width:560px) {
+  .public-profile-search { width:100%; padding:13px; }
+  .public-profile-search-results { left:13px; right:13px; }
+  .group-skills-sidebar { max-height:none; overflow:visible; }
+}
+.group-active-question > header .group-question-timer { flex:0 0 auto; min-width:74px; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:5px 9px; border:1px solid color-mix(in srgb,#c89b3c 48%,var(--line)); border-radius:999px; background:color-mix(in srgb,#c89b3c 9%,var(--paper)); color:var(--ink); font-size:12px; font-variant-numeric:tabular-nums; font-weight:800; }
+.public-profile-group-matches { margin:20px 0; }
+.public-group-match-list { margin:0; padding:0; display:grid; gap:9px; list-style:none; }
+.public-group-match-list li { min-width:0; padding:12px 14px; display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:11px; background:var(--paper); }
+.public-group-match-icon { width:36px; height:36px; flex:0 0 auto; display:grid; place-items:center; border-radius:10px; background:color-mix(in srgb,#c89b3c 13%,var(--paper)); color:#b8860b; }
+.public-group-match-list li > div { min-width:0; flex:1; display:grid; gap:3px; }
+.public-group-match-list li strong { overflow:hidden; color:var(--ink); text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+.public-group-match-list li small { color:var(--muted); font-size:12px; line-height:1.4; }
+.public-group-match-list li > b { flex:0 0 auto; color:var(--ink); font-variant-numeric:tabular-nums; }
+.group-shared-selection { display:block; margin:6px 0; color:var(--muted); font-size:12px; }
+.app-shell, .app-shell * { -webkit-user-select:none; user-select:none; }
+.app-shell input, .app-shell textarea, .app-shell select, .app-shell [contenteditable="true"] { -webkit-user-select:text; user-select:text; }

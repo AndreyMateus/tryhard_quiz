@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowLeft, Award, BookOpen, CalendarDays, CheckCircle2, Flag, Flame, Instagram, Link2, LockKeyhole, Medal, Target, Trophy, Twitch, UserRound, Youtube, Zap } from 'lucide-react';
+import { Activity, ArrowLeft, Award, BookOpen, CalendarDays, CheckCircle2, Flag, Flame, Instagram, Link2, LockKeyhole, Medal, Search, Target, Trophy, Twitch, UserRound, Youtube, Zap } from 'lucide-react';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
 import ForumPosts from './ForumPosts';
@@ -12,7 +12,9 @@ type Achievement = { id: string; title: string; description: string; currentValu
 type MasteredSubject = { subject: string; answered: number; correct: number; masteryPercent: number; mastered: boolean };
 type LearningEvolution = { date:string; answers:number; correctAnswers:number; accuracyPercent:number; cumulativeAccuracyPercent:number };
 type CompetitiveSession = { id: string; mode: string; status: string; startedAt: string; finishedAt: string | null; totalQuestions: number; correctCount: number; incorrectCount: number; bestCombo: number; totalExperience: number };
-type PublicPlayer = { id: string; name: string; avatarDataUrl: string | null; publicCoverDataUrl: string | null; bio: string; instagramUrl: string; youtubeUrl: string; twitchUrl: string; createdAt: string; bestCombo: number; quizCount: number; progress: { experience: number; level: number; equippedBorder: string; equippedFont: string }; stats: PublicStats; earnedRewards: Reward[]; achievements: Achievement[]; subjects: MasteredSubject[]; learningEvolution:LearningEvolution[]; competitiveHistory: CompetitiveSession[]; quizzes: QuizPost[] };
+type PublicGroupMatch={id:string;matchNumber:number;roomName:string;competitionType:string;finishedAt:string;score:number;correctAnswers:number;incorrectAnswers:number;responseTimeMs:number};
+type PublicPlayer = { id: string; name: string; avatarDataUrl: string | null; publicCoverDataUrl: string | null; bio: string; instagramUrl: string; youtubeUrl: string; twitchUrl: string; createdAt: string; bestCombo: number; quizCount: number; progress: { experience: number; level: number; equippedBorder: string; equippedFont: string }; stats: PublicStats; earnedRewards: Reward[]; achievements: Achievement[]; subjects: MasteredSubject[]; learningEvolution:LearningEvolution[]; competitiveHistory: CompetitiveSession[]; groupMatchHistory:PublicGroupMatch[]; quizzes: QuizPost[] };
+type ProfileSearchResult={id:string;name:string;avatarDataUrl:string|null};
 
 const dateLabel = (value: string) => {
   const date = new Date(value.replace(' ', 'T') + (value.endsWith('Z') ? '' : 'Z'));
@@ -26,6 +28,9 @@ const dateTimeLabel = (value: string) => {
 export default function PublicProfile({ userId, onClose, defaultCover, onStartQuiz, currentUserId, onOpenProfile, onReport, onRequestLogin }: { userId: string; onClose: () => void; defaultCover: string; onStartQuiz: (id: string) => void; currentUserId: string | null; onOpenProfile:(id:string)=>void; onReport: (target:ReportTarget)=>void; onRequestLogin:()=>void }) {
   const [player, setPlayer] = useState<PublicPlayer | null>(null);
   const [error, setError] = useState('');
+  const [profileQuery,setProfileQuery]=useState('');
+  const [profileResults,setProfileResults]=useState<ProfileSearchResult[]>([]);
+  const [profileSearchLoading,setProfileSearchLoading]=useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -36,6 +41,8 @@ export default function PublicProfile({ userId, onClose, defaultCover, onStartQu
     }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : 'Não foi possível abrir este perfil.'); });
     return () => { mounted = false; };
   }, [userId]);
+
+  useEffect(()=>{const query=profileQuery.trim();if(query.length<2){setProfileResults([]);setProfileSearchLoading(false);return;}let active=true;const timer=window.setTimeout(()=>{setProfileSearchLoading(true);apiFetch('/api/public/users/search?q='+encodeURIComponent(query)).then(async response=>{if(!response.ok)throw new Error(await responseMessage(response,'Não foi possível buscar perfis.'));return response.json() as Promise<ProfileSearchResult[]>;}).then(results=>{if(active)setProfileResults(results.filter(result=>result.id!==userId));}).catch(()=>{if(active)setProfileResults([]);}).finally(()=>{if(active)setProfileSearchLoading(false);});},250);return()=>{active=false;window.clearTimeout(timer);};},[profileQuery,userId]);
 
   if (!player) return <main id="main-content" tabIndex={-1} className="public-profile-page">
     <Breadcrumbs items={[{ label: 'Biblioteca', onSelect: onClose }, { label: 'Perfil público' }]} />
@@ -59,6 +66,12 @@ export default function PublicProfile({ userId, onClose, defaultCover, onStartQu
     <Breadcrumbs items={[{ label: 'Biblioteca', onSelect: onClose }, { label: player.name }]} />
     <button className="back-link" type="button" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Voltar à biblioteca</button>
 
+    <section className="public-profile-search" role="search" aria-label="Buscar perfis públicos">
+      <label htmlFor="public-profile-search-input"><Search size={18} aria-hidden="true"/> Buscar outros perfis</label>
+      <input id="public-profile-search-input" type="search" value={profileQuery} onChange={event=>setProfileQuery(event.target.value)} placeholder="Digite o nome de um jogador" autoComplete="off"/>
+      {profileQuery.trim().length>=2&&<div className="public-profile-search-results" aria-live="polite">{profileSearchLoading?<span>Buscando perfis…</span>:profileResults.length?profileResults.map(result=><button type="button" key={result.id} onClick={()=>{setProfileQuery('');setProfileResults([]);onOpenProfile(result.id);}}><span className="public-profile-search-avatar">{result.avatarDataUrl?<img src={result.avatarDataUrl} alt=""/>:<UserRound size={17}/>}</span><span>{result.name}</span><ArrowLeft size={15} aria-hidden="true"/></button>):<span>Nenhum outro perfil encontrado.</span>}</div>}
+    </section>
+
     <section className="public-profile-header" aria-labelledby="public-profile-name">
       <div className="public-profile-cover" aria-hidden="true">{player.publicCoverDataUrl && <img src={player.publicCoverDataUrl} alt="" />}</div>
       <div className="public-profile-identity">
@@ -78,6 +91,11 @@ export default function PublicProfile({ userId, onClose, defaultCover, onStartQu
       <article><Flame size={20} aria-hidden="true" /><strong>{player.bestCombo}x</strong><span>Maior combo</span></article>
       <article><span className="public-profile-level-icon">N</span><strong>{player.progress.level}</strong><span>Nível</span></article>
       <article><span className="public-profile-xp-icon">XP</span><strong>{player.progress.experience.toLocaleString('pt-BR')}</strong><span>Experiência</span></article>
+    </section>
+
+    <section className="public-profile-group-matches" aria-labelledby="public-group-matches-heading">
+      <div className="public-profile-section-heading"><div><p className="eyebrow">SALAS DE APRENDIZAGEM</p><h2 id="public-group-matches-heading">Partidas em grupo</h2></div><span>{player.groupMatchHistory.length} partidas</span></div>
+      {player.groupMatchHistory.length?<ol className="public-group-match-list">{player.groupMatchHistory.map(match=><li key={match.id}><span className="public-group-match-icon"><Trophy size={17} aria-hidden="true"/></span><div><strong>Partida {match.matchNumber} · {match.roomName}</strong><small>{dateTimeLabel(match.finishedAt)} · {match.competitionType==='FREE_FOR_ALL'?'Todos x Todos':match.competitionType==='DUEL'?'Duelo':match.competitionType==='TEAMS'?'Equipes':'Cooperativo'}</small><small>{match.correctAnswers} acertos · {match.incorrectAnswers} erros · {(match.responseTimeMs/1000).toFixed(1).replace('.',',')} s de resposta</small></div><b>{match.score} pts</b></li>)}</ol>:<p className="public-profile-empty">Os resultados das salas de aprendizagem aparecerão aqui após suas partidas.</p>}
     </section>
 
     <section className="public-profile-achievements" aria-labelledby="public-achievements-heading">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
 import {
   ChevronDown,
@@ -123,9 +124,23 @@ export default function ProfileMenu({
   const [open, setOpen] = useState(false);
   const [palettePickerOpen, setPalettePickerOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; right: number; width: number; maxHeight: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const updateMenuPosition = () => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const mobile = window.matchMedia('(max-width: 700px)').matches;
+    const width = mobile ? Math.min(370, window.innerWidth - 20) : 320;
+    const right = Math.max(10, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 10));
+    const top = rect.bottom + 10;
+    const maxHeight = mobile ? Math.max(180, Math.min(window.innerHeight * 0.78, 680, window.innerHeight - top - 12)) : Math.max(180, window.innerHeight - top - 20);
+    setMenuPosition({ top, right, width, maxHeight });
+  };
 
   const initials = user.name
     .trim()
@@ -142,7 +157,7 @@ export default function ProfileMenu({
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
       if (keepMenuOpenForTour) return;
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !dropdownRef.current?.contains(event.target)) {
         setOpen(false);
         setPalettePickerOpen(false);
         setNotificationsOpen(false);
@@ -165,15 +180,28 @@ export default function ProfileMenu({
   }, [open, keepMenuOpenForTour]);
 
   useEffect(() => {
+    if (!open) { setMenuPosition(null); return; }
+    updateMenuPosition();
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
+    return () => {
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (keepMenuOpenForTour) { setNotificationsOpen(false); setOpen(true); }
     else setOpen(false);
   }, [keepMenuOpenForTour]);
+
+  const toggleCategory = (category: string) => setOpenCategory(current => current === category ? null : category);
 
   const handleAction = (action: () => void) => {
     setOpen(false);
     setPalettePickerOpen(false);
     setNotificationsOpen(false);
-    setOpenCategories({});
+    setOpenCategory(null);
     action();
   };
 
@@ -211,11 +239,13 @@ export default function ProfileMenu({
       </button>
 
       {/* Floating Dropdown - Facebook & Shadcn style */}
-      {open && (
+      {open && menuPosition && document.querySelector('.app-shell') && createPortal((
         <div
+          ref={dropdownRef}
           className="profile-dropdown-card"
           role="menu"
           aria-label="Opções da conta"
+          style={{ position: 'fixed', top: menuPosition.top, right: menuPosition.right, width: menuPosition.width, maxWidth: 'calc(100vw - 20px)', maxHeight: menuPosition.maxHeight }}
         >
           {/* Header Card - Facebook-style clickable user identity */}
           <button
@@ -244,7 +274,7 @@ export default function ProfileMenu({
           <div className="profile-dropdown-divider" />
 
           <div className="profile-menu-categories">
-          <MenuCategory id="learning" title="Aprendizagem" description="Seu progresso e próximos passos" icon={BookOpen} open={!!openCategories.learning} onToggle={() => setOpenCategories(current => ({ ...current, learning: !current.learning }))}>
+          <MenuCategory id="learning" title="Aprendizagem" description="Seu progresso e próximos passos" icon={BookOpen} open={openCategory === 'learning'} onToggle={() => toggleCategory('learning')}>
             <div className="profile-dropdown-section">
             <button
               type="button"
@@ -289,7 +319,7 @@ export default function ProfileMenu({
             </div>
           </MenuCategory>
 
-          <MenuCategory id="play" title="Jogar e comunidade" description="Quizzes, trilhas e conversas" icon={Gamepad2} open={!!openCategories.play} onToggle={() => setOpenCategories(current => ({ ...current, play: !current.play }))}>
+          <MenuCategory id="play" title="Jogar e comunidade" description="Quizzes, trilhas e conversas" icon={Gamepad2} open={openCategory === 'play'} onToggle={() => toggleCategory('play')}>
             <div className="profile-dropdown-section">
             <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenTeacherMode)} role="menuitem">
               <span className="profile-item-icon teal"><GraduationCap size={18} aria-hidden="true" /></span>
@@ -310,7 +340,7 @@ export default function ProfileMenu({
             </div>
           </MenuCategory>
 
-          <MenuCategory id="account" title="Perfil e criação" description="Sua presença e seus conteúdos" icon={UserRound} open={!!openCategories.account} onToggle={() => setOpenCategories(current => ({ ...current, account: !current.account }))}>
+          <MenuCategory id="account" title="Perfil e criação" description="Sua presença e seus conteúdos" icon={UserRound} open={openCategory === 'account'} onToggle={() => toggleCategory('account')}>
             <div className="profile-dropdown-section">
             <button
               type="button"
@@ -365,14 +395,14 @@ export default function ProfileMenu({
             </div>
           </MenuCategory>
 
-          {user.role === 'ADMIN' && <MenuCategory id="admin" title="Administração" description="Ferramentas de gestão da plataforma" icon={ShieldCheck} open={!!openCategories.admin} onToggle={() => setOpenCategories(current => ({ ...current, admin: !current.admin }))}>
+          {user.role === 'ADMIN' && <MenuCategory id="admin" title="Administração" description="Ferramentas de gestão da plataforma" icon={ShieldCheck} open={openCategory === 'admin'} onToggle={() => toggleCategory('admin')}>
             <div className="profile-dropdown-section">
               <button type="button" className="profile-menu-item" onClick={() => handleAction(onOpenAdminNotifications)} role="menuitem"><span className="profile-item-icon orange"><Megaphone size={18} aria-hidden="true" /></span><div className="profile-item-text"><span className="profile-item-title">Notificações do sistema</span><span className="profile-item-subtitle">Enviar um aviso para os usuários</span></div></button>
               <button type="button" className="profile-menu-item" data-tour-target="admin" onClick={() => handleAction(onOpenAdminDashboard)} role="menuitem"><span className="profile-item-icon purple"><ShieldCheck size={18} /></span><div className="profile-item-text"><div className="profile-item-row"><span className="profile-item-title">Painel Administrativo</span><span className="profile-badge-admin-sm">ADMIN</span></div><span className="profile-item-subtitle">Visão global, contas e auditoria</span></div></button>
             </div>
           </MenuCategory>}
 
-          <MenuCategory id="preferences" title="Aparência e acessibilidade" description="Personalize a leitura e o visual" icon={Palette} open={!!openCategories.preferences} onToggle={() => setOpenCategories(current => ({ ...current, preferences: !current.preferences }))}>
+          <MenuCategory id="preferences" title="Aparência e acessibilidade" description="Personalize a leitura e o visual" icon={Palette} open={openCategory === 'preferences'} onToggle={() => toggleCategory('preferences')}>
             <div className="profile-dropdown-section">
             {/* Dark Mode Row with Switch */}
             <div className="profile-menu-item-row">
@@ -475,8 +505,14 @@ export default function ProfileMenu({
             </div>
           </MenuCategory>
 
-          <MenuCategory id="help" title="Ajuda" description="Orientações para usar a plataforma" icon={HelpCircle} open={!!openCategories.help} onToggle={() => setOpenCategories(current => ({ ...current, help: !current.help }))}>
-            <div className="profile-dropdown-section"><button type="button" className="profile-menu-item profile-guide-item" data-tour-target="restart" onClick={() => handleAction(onOpenWelcomeGuide)} role="menuitem"><span className="profile-item-icon blue"><HelpCircle size={18} aria-hidden="true" /></span><div className="profile-item-text"><span className="profile-item-title">Refazer o guia</span><span className="profile-item-subtitle">Rever as principais funcionalidades</span></div></button></div>
+          <MenuCategory id="help" title="Ajuda" description="Orientações para usar a plataforma" icon={HelpCircle} open={openCategory === 'help'} onToggle={() => toggleCategory('help')}>
+            <div className="profile-dropdown-section">
+              <button type="button" className="profile-menu-item profile-guide-item" data-tour-target="restart" onClick={() => handleAction(onOpenWelcomeGuide)} role="menuitem"><span className="profile-item-icon blue"><HelpCircle size={18} aria-hidden="true" /></span><div className="profile-item-text"><span className="profile-item-title">Refazer o guia</span><span className="profile-item-subtitle">Rever as principais funcionalidades</span></div></button>
+              <a className="profile-menu-item profile-documentation-link" href="https://example.com/documentacao-tryhardquiz" target="_blank" rel="noopener noreferrer" role="menuitem" onClick={() => setOpen(false)}>
+                <span className="profile-item-icon teal"><BookOpen size={18} aria-hidden="true" /></span>
+                <span className="profile-item-text"><span className="profile-item-title">Documentação da plataforma</span><span className="profile-item-subtitle">Consultar o manual · link provisório</span></span>
+              </a>
+            </div>
           </MenuCategory>
           </div>
 
@@ -497,7 +533,7 @@ export default function ProfileMenu({
             </button>
           </div>
         </div>
-      )}
+      ), document.querySelector('.app-shell')!)}
       {notificationsOpen && <section className="notification-popover" aria-label="Notificações do sistema">
         <div className="notification-popover-heading"><div><span className="eyebrow">CENTRAL DE AVISOS</span><strong>Notificações</strong></div>{unreadNotificationCount > 0 && <span>{unreadNotificationCount} não lida{unreadNotificationCount === 1 ? '' : 's'}</span>}</div>
         <div className="notification-list">

@@ -1,5 +1,5 @@
 import { FormEvent, Fragment, useEffect, useState } from 'react';
-import { Activity, ArrowLeft, BarChart3, BookOpen, CheckCircle2, Clock3, Database, Flag, Flame, GraduationCap, ImagePlus, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Save, Settings2, ShieldCheck, UserPlus, Users, Zap } from 'lucide-react';
+import { Activity, ArrowLeft, BarChart3, BookOpen, CheckCircle2, Clock3, Database, Flag, Flame, GraduationCap, ImagePlus, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Save, Settings2, ShieldCheck, Trash2, UserPlus, Users, Zap } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 import { apiFetch, responseMessage } from './api';
 import Breadcrumbs from './Breadcrumbs';
@@ -267,6 +267,29 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
     finally { setSearchingUsers(false); }
   };
 
+  const removePlayer = async (user: AdminUser) => {
+    if (user.role === 'ADMIN') return;
+    if (!window.confirm(`Remover a conta de ${user.name}? Esta ação também remove os dados vinculados à conta e não pode ser desfeita.`)) return;
+    setError(''); setSuccess('');
+    try {
+      const response = await apiFetch('/api/admin/users/' + user.id, { method: 'DELETE' });
+      if (!response.ok) throw new Error(await responseMessage(response, 'Não foi possível remover o jogador.'));
+      const dashboardResponse = await apiFetch('/api/admin/dashboard');
+      if (!dashboardResponse.ok) throw new Error(await responseMessage(dashboardResponse, 'O jogador foi removido, mas não foi possível atualizar o painel.'));
+      const refreshed = await dashboardResponse.json() as AdminData;
+      setData(refreshed); setAuditTotal(refreshed.auditEvents);
+      setPages(current => ({ ...current, users: 0 }));
+      if (userSearch.trim()) {
+        const searchResponse = await apiFetch('/api/admin/players/search?q=' + encodeURIComponent(userSearch.trim()));
+        if (searchResponse.ok) setUserSearchResults(await searchResponse.json() as AdminUser[]);
+      }
+      if (playerProfile?.id === user.id) setPlayerProfile(null);
+      if (knowledgePlayerId === user.id) setKnowledgePlayerId(null);
+      if (progressionPlayerId === user.id) setProgressionPlayerId(null);
+      setSuccess(`Jogador ${user.name} removido.`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível remover o jogador.'); }
+  };
+
   if (!data) return <main id="main-content" tabIndex={-1} className="admin-dashboard-page">
     <Breadcrumbs items={[{ label: 'Biblioteca', onSelect: onClose }, { label: 'Painel administrativo' }]} />
     <button className="back-link" type="button" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Voltar à biblioteca</button>
@@ -410,7 +433,7 @@ export default function AdminDashboard({ onClose, onManageQuizzes, onManageRepor
       </div>
       {userSearchResults && <p className="admin-search-count" role="status">{userSearchResults.length} resultado(s){userSearchResults.length === 50 ? ' · exibindo os primeiros 50' : ''}</p>}
       <div className="table-scroll"><table><caption className="visually-hidden">Todas as contas cadastradas e sua progressão</caption><thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cargo<AdminInfoTooltip text="Permissão da conta na plataforma: jogador ou administrador." /></th><th scope="col">Nível<AdminInfoTooltip text="Nível atual calculado a partir da experiência do jogador. Pode ser ajustado nesta área." /></th><th scope="col">XP<AdminInfoTooltip text="Pontos de experiência acumulados pelo jogador." /></th><th scope="col">Quizzes · favoritos · tentativas<AdminInfoTooltip text="Contagens de quizzes criados, quizzes salvos como favoritos e tentativas iniciadas pelo usuário." /></th><th scope="col">Itens equipados<AdminInfoTooltip text="Borda e fonte escolhidas para personalizar o perfil do jogador." /></th><th scope="col">Cadastro<AdminInfoTooltip text="Data e hora em que a conta foi criada." /></th><th scope="col">Perfil</th></tr></thead><tbody>
-        {(userSearchResults ?? data.userRecords).map(user => <tr key={user.id}><th scope="row">{user.name}</th><td>{user.email}</td><td><span className={'role-pill ' + (user.role === 'ADMIN' ? 'admin' : '')}>{user.role}</span></td><td>{user.level}</td><td>{user.experience.toLocaleString('pt-BR')}</td><td>{user.quizzes} · {user.favorites} · {user.attempts}</td><td>{user.equippedBorder} · {user.equippedFont}</td><td>{formatDate(user.createdAt)}</td><td><div className="admin-player-row-actions"><button className="table-action" type="button" onClick={() => void editPlayer(user.id)}>{playerLoading === user.id ? 'Abrindo…' : playerProfile?.id === user.id ? 'Editando' : 'Editar'}</button><button className="table-action" type="button" onClick={() => { setProgressionPlayerId(null); setKnowledgePlayerId(user.id); }}>Domínio</button><button className="table-action" type="button" onClick={() => { setKnowledgePlayerId(null); setProgressionPlayerId(user.id); }}>Árvore</button></div></td></tr>)}
+        {(userSearchResults ?? data.userRecords).map(user => <tr key={user.id}><th scope="row">{user.name}</th><td>{user.email}</td><td><span className={'role-pill ' + (user.role === 'ADMIN' ? 'admin' : '')}>{user.role}</span></td><td>{user.level}</td><td>{user.experience.toLocaleString('pt-BR')}</td><td>{user.quizzes} · {user.favorites} · {user.attempts}</td><td>{user.equippedBorder} · {user.equippedFont}</td><td>{formatDate(user.createdAt)}</td><td><div className="admin-player-row-actions"><button className="table-action" type="button" onClick={() => void editPlayer(user.id)}>{playerLoading === user.id ? 'Abrindo…' : playerProfile?.id === user.id ? 'Editando' : 'Editar'}</button><button className="table-action" type="button" onClick={() => { setProgressionPlayerId(null); setKnowledgePlayerId(user.id); }}>Domínio</button><button className="table-action" type="button" onClick={() => { setKnowledgePlayerId(null); setProgressionPlayerId(user.id); }}>Árvore</button>{user.role !== 'ADMIN' && <button className="table-action admin-player-remove" type="button" onClick={() => void removePlayer(user)} aria-label={`Remover jogador ${user.name}`}><Trash2 size={15} aria-hidden="true" /><span>Remover</span></button>}</div></td></tr>)}
       </tbody></table></div>
       {!userSearchResults && pagination('users', data.users)}
       {userSearchResults?.length === 0 && <p className="empty-inline">Nenhum jogador encontrado com esse nome ou e-mail.</p>}

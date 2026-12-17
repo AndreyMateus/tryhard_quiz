@@ -61,6 +61,7 @@ export default function App() {
   const [category, setCategory] = useState('Todos');
   const [difficulty, setDifficulty] = useState('Todas');
   const [search, setSearch] = useState('');
+  const [searchPlaceholder, setSearchPlaceholder] = useState('Buscar: quizzes');
   const [active, setActive] = useState<Quiz | null>(null);
   const [startingQuiz, setStartingQuiz] = useState<Quiz | null>(null);
   const quizStartRequestRef = useRef(0);
@@ -143,6 +144,24 @@ export default function App() {
   });
   const previousView = useRef('');
 
+  useEffect(()=>{
+    const cancel=(event:Event)=>event.preventDefault();
+    const onSelection=(event:Event)=>{const target=event.target;if(target instanceof Element&&target.closest('input,textarea,select,[contenteditable="true"]'))return;event.preventDefault();};
+    const onKeyDown=(event:KeyboardEvent)=>{
+      const key=event.key.toLowerCase(),modifier=event.ctrlKey||event.metaKey;
+      const clipboard=modifier&&(key==='c'||key==='v');
+      const devtools=key==='f12'||(modifier&&event.shiftKey&&(key==='i'||key==='j'||key==='c'))||(modifier&&key==='u');
+      if(clipboard||devtools){event.preventDefault();event.stopPropagation();}
+    };
+    document.addEventListener('copy',cancel,true);
+    document.addEventListener('cut',cancel,true);
+    document.addEventListener('paste',cancel,true);
+    document.addEventListener('selectstart',onSelection,true);
+    document.addEventListener('contextmenu',cancel,true);
+    window.addEventListener('keydown',onKeyDown,true);
+    return()=>{document.removeEventListener('copy',cancel,true);document.removeEventListener('cut',cancel,true);document.removeEventListener('paste',cancel,true);document.removeEventListener('selectstart',onSelection,true);document.removeEventListener('contextmenu',cancel,true);window.removeEventListener('keydown',onKeyDown,true);};
+  },[]);
+
   const loadNotifications = async () => {
     if (!user) return;
     try {
@@ -166,6 +185,8 @@ export default function App() {
   useEffect(() => {
     if (!user) { setNotifications([]); setUnreadNotificationCount(0); return; }
     let active = true;
+    let controller:AbortController|null=null;
+    let reconnectTimer:number|undefined;
     const refresh = async () => {
       try {
         const response = await apiFetch('/api/notifications');
@@ -174,9 +195,33 @@ export default function App() {
         if (active) { setNotifications(result.notifications); setUnreadNotificationCount(result.unreadCount); }
       } catch { /* Retry on the next interval. */ }
     };
+    const connect=async()=>{
+      while(active) {
+        controller=new AbortController();
+        try {
+          const response=await apiFetch('/api/notifications/stream',{headers:{Accept:'text/event-stream'},signal:controller.signal});
+          if(!response.ok||!response.body) throw new Error('Notificações em tempo real indisponíveis');
+          const reader=response.body.getReader(),decoder=new TextDecoder();
+          let buffer='';
+          while(active) {
+            const {value,done}=await reader.read();
+            if(done)break;
+            buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,'\n');
+            let boundary=buffer.indexOf('\n\n');
+            while(boundary>=0) {
+              const eventFrame=buffer.slice(0,boundary);
+              buffer=buffer.slice(boundary+2);
+              if(eventFrame.includes('event: notification-created')||eventFrame.includes('event: notification-deleted')||eventFrame.includes('event: notification-read')) void refresh();
+              boundary=buffer.indexOf('\n\n');
+            }
+          }
+        } catch { /* A conexão é retomada automaticamente. */ }
+        if(active) await new Promise<void>(resolve=>{reconnectTimer=window.setTimeout(resolve,2500);});
+      }
+    };
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 60_000);
-    return () => { active = false; window.clearInterval(timer); };
+    void connect();
+    return () => { active = false; controller?.abort();if(reconnectTimer!==undefined)window.clearTimeout(reconnectTimer); };
   }, [user?.id]);
 
   useEffect(() => {
@@ -277,10 +322,62 @@ export default function App() {
     }
   }, []);
 
+  const searchSuggestions = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase('pt-BR');
+    if (!term) return [];
+    const suggestions = new Map<string, string>();
+    for (const quiz of catalog) {
+      if (quiz.title.toLocaleLowerCase('pt-BR').includes(term)) suggestions.set(quiz.title, `Quiz · ${quiz.category}`);
+      if (quiz.category.toLocaleLowerCase('pt-BR').includes(term)) suggestions.set(quiz.category, 'Categoria');
+      if (quiz.authorName.toLocaleLowerCase('pt-BR').includes(term)) suggestions.set(quiz.authorName, 'Criador');
+    }
+    return [...suggestions.entries()]
+      .sort(([left], [right]) => Number(!left.toLocaleLowerCase('pt-BR').startsWith(term)) - Number(!right.toLocaleLowerCase('pt-BR').startsWith(term)))
+      .slice(0, 8)
+      .map(([value, label]) => ({ value, label }));
+  }, [catalog, search]);
+
+  useEffect(() => {
+    const examples = ['história', 'ciência', 'Brasil', 'Instituto Cyrela'];
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSearchPlaceholder('Busque um tema ou quiz');
+      return;
+    }
+    let exampleIndex = 0;
+    let characterIndex = 0;
+    let deleting = false;
+    let timer = 0;
+    const animate = () => {
+      const example = examples[exampleIndex];
+      if (!deleting) {
+        characterIndex += 1;
+        setSearchPlaceholder(`Buscar: ${example.slice(0, characterIndex)}`);
+        if (characterIndex === example.length) {
+          deleting = true;
+          timer = window.setTimeout(animate, 1100);
+          return;
+        }
+        timer = window.setTimeout(animate, 85);
+        return;
+      }
+      characterIndex -= 1;
+      setSearchPlaceholder(characterIndex > 0 ? `Buscar: ${example.slice(0, characterIndex)}` : 'Busque um tema ou quiz');
+      if (characterIndex === 0) {
+        deleting = false;
+        exampleIndex = (exampleIndex + 1) % examples.length;
+        timer = window.setTimeout(animate, 550);
+        return;
+      }
+      timer = window.setTimeout(animate, 42);
+    };
+    timer = window.setTimeout(animate, 700);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const filtered = useMemo(() => catalog.filter(quiz =>
     (category === 'Todos' || quiz.category === category) &&
     (difficulty === 'Todas' || quiz.difficulty === difficulty) &&
-    (quiz.title.toLowerCase().includes(search.toLowerCase()) || quiz.description.toLowerCase().includes(search.toLowerCase())) &&
+    ([quiz.title, quiz.description, quiz.category, quiz.authorName].some(value => value.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR'))) || !search.trim()) &&
     (!onlyFavorites || favorites.includes(quiz.id))
   ), [catalog, category, difficulty, search, onlyFavorites, favorites]);
 
@@ -947,6 +1044,9 @@ export default function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
+      <datalist id="quiz-search-suggestions">
+        {searchSuggestions.map(suggestion => <option key={`${suggestion.value}-${suggestion.label}`} value={suggestion.value} label={suggestion.label} />)}
+      </datalist>
       {(!reelsOpen || !reelSessionActive) && <header className="site-header">
         <div className="header-inner">
           <a className="brand" href="#top" onClick={() => { setMobileMenuOpen(false); goHome(); }} aria-label="TryhardQuiz, início">
@@ -955,7 +1055,7 @@ export default function App() {
 
           <form className="header-search" role="search" onSubmit={event => { event.preventDefault(); openExplore(); setMobileMenuOpen(false); }}>
             <label className="visually-hidden" htmlFor="header-quiz-search">Buscar quizzes</label>
-            <input id="header-quiz-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Busque um tema ou quiz" />
+            <input id="header-quiz-search" type="search" list="quiz-search-suggestions" value={search} onChange={event => setSearch(event.target.value)} placeholder={searchPlaceholder} />
             <button type="submit" aria-label="Buscar quizzes"><Search size={19} aria-hidden="true" /></button>
           </form>
 
@@ -1178,7 +1278,7 @@ export default function App() {
                     <div className="filter-tools">
                       <label className="search-box">
                         <span>Buscar quizzes</span>
-                        <div className="search-input-wrap"><Search size={17} aria-hidden="true" /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Ex.: história, ciência" /></div>
+                        <div className="search-input-wrap"><Search size={17} aria-hidden="true" /><input type="search" list="quiz-search-suggestions" value={search} onChange={event => setSearch(event.target.value)} placeholder={searchPlaceholder} /></div>
                       </label>
                       <label className="difficulty-select">
                         <span>Dificuldade</span>

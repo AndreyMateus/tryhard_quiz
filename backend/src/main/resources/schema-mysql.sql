@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   version INT NOT NULL PRIMARY KEY,
   description VARCHAR(255) NOT NULL,
   applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS users (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   youtube_url VARCHAR(250) NOT NULL DEFAULT '',
   twitch_url VARCHAR(250) NOT NULL DEFAULT '',
   public_cover_data_url MEDIUMTEXT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS quizzes (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
@@ -40,14 +40,14 @@ CREATE TABLE IF NOT EXISTS quizzes (
   CONSTRAINT fk_quizzes_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_quizzes_published_category (published,category),
   INDEX idx_quizzes_author_created (author_id,created_at)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS quiz_categories (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
   name VARCHAR(60) NOT NULL UNIQUE,
   active TINYINT NOT NULL DEFAULT 1,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO quiz_categories(id,name,active)
 SELECT UUID(),category,1 FROM (SELECT DISTINCT TRIM(category) category FROM quizzes WHERE TRIM(category)<>'') existing_categories;
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS questions (
   order_index INT NOT NULL,
   CONSTRAINT fk_questions_quiz FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE,
   INDEX idx_questions_quiz_order (quiz_id,order_index)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS options (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS options (
   order_index INT NOT NULL,
   CONSTRAINT fk_options_question FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
   INDEX idx_options_question_order (question_id,order_index)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS learning_classes (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS reel_session_categories (
   category VARCHAR(80) NOT NULL,
   PRIMARY KEY (session_id,category),
   CONSTRAINT fk_reel_categories_session FOREIGN KEY (session_id) REFERENCES reel_sessions(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS reel_answers (
   id VARCHAR(191) NOT NULL PRIMARY KEY,
@@ -372,7 +372,7 @@ CREATE TABLE IF NOT EXISTS group_rooms (
   total_questions INT NOT NULL DEFAULT 0,
   current_turn_order INT NOT NULL DEFAULT 0,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  competition_type VARCHAR(8) NOT NULL DEFAULT 'COOP' CHECK (competition_type IN ('COOP','DUEL','TEAMS')),
+  competition_type VARCHAR(16) NOT NULL DEFAULT 'COOP' CHECK (competition_type IN ('COOP','DUEL','TEAMS','FREE_FOR_ALL')),
   minimum_players INT NOT NULL DEFAULT 2,
   CONSTRAINT fk_group_room_host FOREIGN KEY (host_user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_group_rooms_code_status (access_code,status)
@@ -392,6 +392,8 @@ CREATE TABLE IF NOT EXISTS group_room_players (
   seat_switch_used TINYINT NOT NULL DEFAULT 0,
   joined_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   team_no TINYINT NOT NULL DEFAULT 1 CHECK (team_no IN (1,2)),
+  last_active_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  response_time_ms BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (room_id,user_id),
   UNIQUE KEY uq_group_room_order (room_id,order_index),
   CONSTRAINT fk_group_players_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
@@ -405,9 +407,21 @@ CREATE TABLE IF NOT EXISTS group_room_events (
   room_id VARCHAR(191) NOT NULL,
   player_name VARCHAR(80) NOT NULL,
   message VARCHAR(240) NOT NULL,
+  event_type VARCHAR(20) NOT NULL DEFAULT 'NOTICE',
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_group_events_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
   INDEX idx_group_room_events_created (room_id,created_at,id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS group_room_player_skills (
+  room_id VARCHAR(191) NOT NULL,
+  user_id VARCHAR(191) NOT NULL,
+  skill_code VARCHAR(40) NOT NULL,
+  question_number INT NOT NULL DEFAULT 0,
+  consumed TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (room_id,user_id,skill_code),
+  CONSTRAINT fk_group_player_skills_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_player_skills_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS group_room_messages (
@@ -433,6 +447,7 @@ CREATE TABLE IF NOT EXISTS group_room_questions (
   answer_status VARCHAR(12) CHECK (answer_status IN ('CORRECT','INCORRECT','PROTECTED')),
   selected_option_id VARCHAR(191),
   answered_at DATETIME(3),
+  turn_started_at DATETIME(3),
   PRIMARY KEY (room_id,sequence_no),
   UNIQUE KEY uq_group_room_question (room_id,question_id),
   CONSTRAINT fk_group_questions_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
@@ -451,6 +466,38 @@ CREATE TABLE IF NOT EXISTS group_room_switch_requests (
   CONSTRAINT fk_group_switch_requester FOREIGN KEY (requester_user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_group_switch_target FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_group_switch_requests_room (room_id,status,created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS group_room_kick_votes (
+  room_id VARCHAR(191) NOT NULL,
+  voter_user_id VARCHAR(191) NOT NULL,
+  target_user_id VARCHAR(191) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (room_id,voter_user_id,target_user_id),
+  CONSTRAINT fk_group_kick_vote_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_kick_vote_voter FOREIGN KEY (voter_user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_kick_vote_target FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_group_kick_votes_target (room_id,target_user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS group_room_match_results (
+  id VARCHAR(191) NOT NULL PRIMARY KEY,
+  match_id VARCHAR(191) NOT NULL,
+  room_id VARCHAR(191) NOT NULL,
+  match_number INT NOT NULL,
+  user_id VARCHAR(191),
+  player_name VARCHAR(80) NOT NULL,
+  team_no TINYINT NOT NULL DEFAULT 1,
+  score INT NOT NULL DEFAULT 0,
+  correct_count INT NOT NULL DEFAULT 0,
+  incorrect_count INT NOT NULL DEFAULT 0,
+  response_time_ms BIGINT NOT NULL DEFAULT 0,
+  finished_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_group_match_result_room FOREIGN KEY (room_id) REFERENCES group_rooms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_match_result_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_group_match_result_player (match_id,user_id),
+  UNIQUE KEY uq_group_room_match_number_player (room_id,match_number,user_id),
+  INDEX idx_group_match_results_room (room_id,match_number,finished_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS forum_posts (

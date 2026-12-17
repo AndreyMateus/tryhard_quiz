@@ -2,6 +2,7 @@ package com.quizly.controller;
 
 import com.quizly.repository.AuditRepository;
 import com.quizly.service.TokenService;
+import com.quizly.service.NotificationStreamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,8 +34,9 @@ public class AdminNotificationController {
 
     private final JdbcTemplate jdbc;
     private final AuditRepository audit;
+    private final NotificationStreamService notificationStream;
 
-    public AdminNotificationController(JdbcTemplate jdbc, AuditRepository audit) { this.jdbc=jdbc; this.audit=audit; }
+    public AdminNotificationController(JdbcTemplate jdbc, AuditRepository audit,NotificationStreamService notificationStream) { this.jdbc=jdbc; this.audit=audit;this.notificationStream=notificationStream; }
 
     @PostMapping
     @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
@@ -48,6 +50,7 @@ public class AdminNotificationController {
         jdbc.update("INSERT INTO system_notifications(id,title,message,created_by) VALUES(?,?,?,?)",id,title,message,admin.id());
         String createdAt=jdbc.queryForObject("SELECT created_at FROM system_notifications WHERE id=?",String.class,id);
         audit.record(admin.id(),admin.role(),"SYSTEM_NOTIFICATION_SENT","NOTIFICATION",id,"title="+title);
+        notificationStream.publish("notification-created",id);
         return new CreatedNotification(id,title,message,createdAt);
     }
 
@@ -69,5 +72,8 @@ public class AdminNotificationController {
         jdbc.update("DELETE FROM user_notification_reads WHERE notification_id=?",notificationId);
         jdbc.update("DELETE FROM system_notifications WHERE id=?",notificationId);
         audit.record(admin.id(),admin.role(),"SYSTEM_NOTIFICATION_DELETED","NOTIFICATION",notificationId,"title="+titles.get(0));
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization() {
+            @Override public void afterCommit() { notificationStream.publish("notification-deleted",notificationId); }
+        });
     }
 }

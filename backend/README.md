@@ -7,7 +7,7 @@ API REST do TryhardQuiz em Java 17 e Spring Boot 3.4.1. O servidor expõe opera�
 - Java 17.
 - MySQL 8.0.16 ou superior, ativo em `localhost:3306`.
 - Maven 3.9+; o repositório inclui Maven 3.10.0 em `.tools`.
-- Conta MySQL com permissão para criar o banco `quizly`, ou banco previamente criado.
+- Conta MySQL com permissão para criar o banco `tryhardquiz`, ou banco previamente criado.
 
 ## Início rápido
 
@@ -16,7 +16,7 @@ O Spring Boot importa `backend/.env` no diretório de trabalho da aplicação. N
     cd backend
     ..\.tools\apache-maven-3.10.0\bin\mvn.cmd spring-boot:run
 
-Se o Maven estiver instalado no `PATH`, use `mvn spring-boot:run`. O endpoint base será `http://localhost:8081` por padrão (`SERVER_PORT` altera a porta). A inicialização conecta ao MySQL, cria o banco se a conta tiver permissão e aplica as tabelas definidas em [src/main/resources/schema-mysql.sql](src/main/resources/schema-mysql.sql).
+Se o Maven estiver instalado no `PATH`, use `mvn spring-boot:run`. O endpoint base será `http://localhost:8081` por padrão (`SERVER_PORT` altera a porta). A inicialização conecta ao MySQL, cria o banco `tryhardquiz` se ainda não existir e a conta tiver permissão, e aplica as tabelas definidas em [src/main/resources/schema-mysql.sql](src/main/resources/schema-mysql.sql). Para outro nome de banco ou credenciais diferentes, configure `backend/.env` antes de iniciar.
 
 Para compilar e executar os testes backend:
 
@@ -32,7 +32,7 @@ Crie `backend/.env` usando os nomes e valores de exemplo abaixo. O arquivo local
 
     MYSQL_HOST=localhost
     MYSQL_PORT=3306
-    MYSQL_DATABASE=quizly
+    MYSQL_DATABASE=tryhardquiz
     SERVER_PORT=8081
     MYSQL_USERNAME=root
     MYSQL_PASSWORD=<senha local do MySQL>
@@ -51,7 +51,7 @@ Crie `backend/.env` usando os nomes e valores de exemplo abaixo. O arquivo local
 | `MYSQL_HOST` | Host MySQL; padrão `localhost`. |
 | `MYSQL_PORT` | Porta MySQL; padrão `3306`. |
 | `SERVER_PORT` | Porta HTTP do backend; padrão `8081`. |
-| `MYSQL_DATABASE` | Schema; padrão `quizly`. A URL JDBC habilita `createDatabaseIfNotExist`. |
+| `MYSQL_DATABASE` | Schema; padrão `tryhardquiz`. A URL JDBC habilita `createDatabaseIfNotExist`, que cria o banco após conectar ao servidor se ele ainda não existir. |
 | `MYSQL_USERNAME` | Usuário MySQL; padrão `root`. |
 | `MYSQL_PASSWORD` | Senha MySQL; não há senha padrão. |
 | `MYSQL_DRIVER_CLASS` | Driver; padrão `com.mysql.cj.jdbc.Driver`. |
@@ -177,7 +177,7 @@ Os sinais do painel de engajamento são métricas comportamentais observadas (po
 | Método | Rota | Acesso | Finalidade |
 | --- | --- | --- | --- |
 | `GET` | `/api/groups/rooms` | Token | Listar salas abertas ou em jogo que ainda possuem vagas. |
-| `POST` | `/api/groups/rooms` | Token | Criar sala cooperativa, duelo ou equipes, para quiz, trilha, Reel ou TryHard. |
+| `POST` | `/api/groups/rooms` | Token | Criar sala cooperativa, duelo, equipes ou Todos x Todos, para quiz, trilha, Reel ou TryHard. |
 | `POST` | `/api/groups/rooms/join` | Token | Entrar em sala pelo código e, quando aplicável, selecionar equipe. |
 | `GET` | `/api/groups/rooms/{code}` | Membro | Consultar sala, turno, placar, feedback, chat e pedidos de troca. |
 | `POST` | `/api/groups/rooms/{code}/messages` | Membro | Enviar mensagem no chat da sala. |
